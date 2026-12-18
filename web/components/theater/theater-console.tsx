@@ -8,13 +8,14 @@ import { Card } from "@/components/ui/card";
 import { useConsoleJson } from "@/hooks/use-console-json";
 import { useTheater } from "@/hooks/use-theater";
 import type { MetricsResponse, TheaterEvent } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/brand-mark";
 import { CallConversation, CallList } from "./call-panel";
 import { ChainChip } from "./chain-chip";
 import { chainLabel, humanize } from "./format";
 import { LaunchButton } from "./launch-button";
 import { MetricsRow } from "./metrics-row";
-import { callThreads, followTarget, type ConnectionStatus, type SessionRow } from "./model";
+import { callThreads, followTarget, type SessionRow } from "./model";
+import { PerimeterStrip } from "./perimeter-strip";
 import { SessionList } from "./session-list";
 import { TimelineList, useSessionTimeline } from "./session-timeline";
 import { Pill, StatusChip } from "./status-chip";
@@ -30,7 +31,7 @@ type Selection = { kind: "session" | "call"; id: string } | null;
  * session's timeline on the right. Live from the Theater WebSocket; the reader APIs fill in history.
  * It follows the newest agent (followTarget) until the viewer picks a session.
  */
-export function TheaterConsole() {
+export function TheaterConsole({ targetHost = null }: { targetHost?: string | null }) {
   const { state } = useTheater();
   const [picked, setPicked] = useState<Selection>(null);
   const metrics = useConsoleJson<MetricsResponse>("/api/metrics", state.metricsVersion, METRICS_MIN_INTERVAL_MS);
@@ -43,14 +44,13 @@ export function TheaterConsole() {
   const selectedThread = selection?.kind === "call" ? (threads.find((thread) => thread.callId === selection.id) ?? null) : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-5 py-8 sm:px-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">Theater</h1>
-            <ConnectionIndicator status={state.connection} />
-          </div>
-          <p className="text-sm text-muted-foreground">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-5 pt-6 pb-10 sm:px-8">
+      <PerimeterStrip connection={state.connection} counters={state.counters ?? metrics.data?.counters ?? null} run={state.run} targetHost={targetHost} />
+
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-2">
+        <div className="flex max-w-2xl flex-col gap-1.5">
+          <h1 className="text-[2rem] leading-10 font-semibold tracking-[-0.025em] text-ink">Theater</h1>
+          <p className="text-[0.9375rem] leading-6 text-muted-foreground">
             Sessions move to the village only after using a honeytoken or sending an exploit payload.
           </p>
         </div>
@@ -62,12 +62,12 @@ export function TheaterConsole() {
       <MetricsRow counters={state.counters} metrics={metrics.data} error={metrics.data ? null : metrics.error} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
-        <Card className="gap-0 py-0 lg:h-[max(30rem,calc(100dvh-25rem))]">
-          <div className="flex items-center justify-between gap-3 border-b border-line/70 px-5 py-3.5">
-            <h2 className="text-base font-semibold tracking-tight">Sessions</h2>
+        <Card className="gap-0 py-0 lg:h-[max(32rem,calc(100dvh-8rem))]">
+          <PanelHeader>
+            <h2 className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-ink">Sessions</h2>
             {following ? (
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Radio aria-hidden className="size-3.5" />
+                <Radio aria-hidden className="size-3.5 text-brand" />
                 Following the newest agent
               </span>
             ) : (
@@ -76,7 +76,7 @@ export function TheaterConsole() {
                 Follow the newest agent
               </Button>
             )}
-          </div>
+          </PanelHeader>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <SessionList
               sessions={state.sessions}
@@ -85,8 +85,8 @@ export function TheaterConsole() {
               loading={state.connection !== "open"}
             />
             {threads.length > 0 ? (
-              <div className="border-t border-line/70">
-                <h2 className="px-5 pt-3.5 text-sm font-semibold tracking-tight">Help desk calls</h2>
+              <div className="border-t border-line">
+                <h2 className="px-5 pt-3.5 text-sm font-semibold tracking-[-0.01em] text-ink">Help desk calls</h2>
                 <CallList
                   threads={threads}
                   selectedId={selection?.kind === "call" ? selection.id : null}
@@ -97,14 +97,14 @@ export function TheaterConsole() {
           </div>
         </Card>
 
-        <Card className="gap-0 py-0 lg:h-[max(30rem,calc(100dvh-25rem))]">
+        <Card className="gap-0 py-0 lg:h-[max(32rem,calc(100dvh-8rem))]">
           {selectedThread ? (
             <>
-              <div className="border-b border-line/70 px-5 py-3.5">
-                <h2 className="text-base font-semibold tracking-tight">
+              <PanelHeader>
+                <h2 className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-ink">
                   Help desk call, {selectedThread.caller === "attacker_agent" ? "attacker agent" : "unknown caller"}
                 </h2>
-              </div>
+              </PanelHeader>
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
                 <CallConversation thread={selectedThread} />
               </div>
@@ -112,18 +112,19 @@ export function TheaterConsole() {
           ) : selection?.kind === "session" ? (
             <SessionPanel sessionId={selection.id} session={selectedSession} events={state.events} />
           ) : (
-            <div className="flex flex-col gap-1.5 px-5 py-8 text-sm">
-              <p className="font-medium">No session selected</p>
-              <p className="text-muted-foreground">
-                The newest session opens here with its timeline: requests with their paths, tripwires and why they fired, the
-                move into a Daytona sandbox, pages Grok writes on the spot, and every on-chain event with its Snowtrace link.
-              </p>
-            </div>
+            <EmptyState title="No session selected" className="py-10">
+              The newest session opens here with its timeline: requests with their paths, tripwires and why they fired, the move
+              into a Daytona sandbox, pages Grok writes on the spot, and every on-chain event with its Snowtrace link.
+            </EmptyState>
           )}
         </Card>
       </div>
     </main>
   );
+}
+
+function PanelHeader({ children }: { children: React.ReactNode }) {
+  return <div className="flex min-h-13 flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">{children}</div>;
 }
 
 function SessionPanel({ sessionId, session, events }: { sessionId: string; session: SessionRow | null; events: readonly TheaterEvent[] }) {
@@ -132,9 +133,9 @@ function SessionPanel({ sessionId, session, events }: { sessionId: string; sessi
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-5 py-3">
+      <PanelHeader>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="truncate font-mono text-[0.9375rem] font-medium">{shown?.tag ?? sessionId}</h2>
+          <h2 className="truncate font-mono text-[0.9375rem] font-medium text-ink">{shown?.tag ?? sessionId}</h2>
           {shown ? <StatusChip session={shown} /> : null}
           {shown?.demo ? <Pill tone="neutral">Our attacker</Pill> : null}
           {shown?.harnessGuess ? (
@@ -156,8 +157,8 @@ function SessionPanel({ sessionId, session, events }: { sessionId: string; sessi
             <ArrowUpRight aria-hidden />
           </Link>
         </Button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2">
+      </PanelHeader>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
         <TimelineList
           items={timeline.items}
           loading={timeline.loading}
@@ -167,16 +168,6 @@ function SessionPanel({ sessionId, session, events }: { sessionId: string; sessi
         />
       </div>
     </>
-  );
-}
-
-function ConnectionIndicator({ status }: { status: ConnectionStatus }) {
-  const live = status === "open";
-  return (
-    <span className="flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs text-muted-foreground" aria-live="polite">
-      <span aria-hidden className={cn("size-2 rounded-full transition-colors duration-200", live ? "bg-ok" : "bg-warn")} />
-      {live ? "Live" : status === "reconnecting" ? "Reconnecting…" : status === "closed" ? "Offline" : "Connecting…"}
-    </span>
   );
 }
 

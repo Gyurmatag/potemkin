@@ -1,80 +1,154 @@
 /*
- * Potemkin design tokens (values from design/tokens.css; the variable names on the left feed
- * shadcn/ui through app/globals.css). Foundations: Shiwaforce + apple-design skills.
+ * Potemkin console tokens: "Night shift at the perimeter" (Gyuri's direction, 2026-12-18).
+ * A security operations theater at night: the real system is calm steel, the village (deception)
+ * glows violet, threats burn red, the chain is electric cyan. Dark only. The shadcn names below
+ * feed every shadcn/ui component through app/globals.css.
  *
- * Every status colour carries one meaning, everywhere, and is never decoration:
- *   ok = normal / real system untouched, warn = suspect, bad = confirmed attacker / canary fired
- *   (design/tokens.css calls it `fraud`), decoy = inside the village (shadow), chain = on-chain event,
- *   info = in progress. No dark mode, no black "terminal" boxes (AGENTS.md).
+ * One colour = one meaning, everywhere, never decoration:
+ *   ok    real system untouched / normal traffic       warn   suspect
+ *   bad   confirmed attacker / canary fired            decoy  inside the village (the facade)
+ *   decoy-hot  only "generated now"                    chain  on-chain event (Snowtrace)
+ *   brand Potemkin itself: navigation, the primary action, focus
+ * Each status has a tint (~12% alpha, chip and row backgrounds) and a glow (~35% alpha, sparingly).
+ *
+ * WCAG 2.2 contrast, measured on the canvas / glass composite (#0F1425) / solid surface:
+ *   ink 16.9 / 15.6 / 15.2, muted 8.0 / 7.4 / 7.2, faint 5.6 / 5.1 / 5.0, brand 5.6 / 5.2 / 5.0,
+ *   ok 12.1 / 11.2, warn 11.3 / 10.4, bad 6.2 / 5.7, decoy 7.4 / 6.8, decoy-hot 7.0 / 6.4,
+ *   chain 13.4 / 12.4; each status on its own tint >= 5.0; white on the primary fill >= 4.5.
+ *   (faint was #6B7499 in the brief: 3.9 on solid, so it is lifted to #7C86AD.)
  */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* neutrals */
-  --ink: #151826;
-  --ink-2: #151826;
-  --muted-ink: #5f6475;
-  --line: #dfe1e8;
-  --surface: #f4f5f8;
-  --canvas: #ffffff;
+  /* canvas and materials */
+  --canvas: #070912;
+  --canvas-2: #0b0f1c;
+  --glass: rgba(20, 26, 48, 0.62);
+  --glass-chrome: rgba(7, 9, 18, 0.6);
+  --solid: #111729;
+  --solid-2: #161d33;
+  --line: rgba(148, 163, 255, 0.14);
+  --line-strong: rgba(148, 163, 255, 0.28);
+  --highlight: rgba(255, 255, 255, 0.06);
+  --veil: rgba(148, 163, 255, 0.06);
+  --veil-2: rgba(148, 163, 255, 0.1);
 
-  /* brand (one accent) */
-  --brand-700: #2c3a8c;
-  --brand-600: #3949a8;
-  --brand-50: #eceef8;
+  /* ink */
+  --ink: #e8ecff;
+  --ink-2: #c9cfee;
+  --muted-ink: #9aa3c7;
+  --faint: #7c86ad;
+
+  /* brand: electric Potemkin indigo */
+  --brand: #6e7bff;
+  --brand-ink: #a3abff;
+  --brand-fill: #535eee;
+  --brand-tint: rgba(110, 123, 255, 0.14);
+  --brand-glow: rgba(110, 123, 255, 0.35);
 
   /* status, one meaning each */
-  --ok: #1e8e5a;
-  --ok-50: #e8f5ee;
-  --bad: #c63f3f;
-  --bad-50: #fbecec;
-  --warn: #a55b10;
-  --warn-50: #f8efe4;
-  --info: #3949a8;
-  --info-50: #eceef8;
-  --chain: #1f7892;
-  --chain-50: #e6f2f6;
-  --decoy: #6b4fa0;
-  --decoy-50: #f0ecf7;
+  --ok: #2ee59d;
+  --ok-tint: rgba(46, 229, 157, 0.12);
+  --ok-glow: rgba(46, 229, 157, 0.35);
+  --warn: #ffb547;
+  --warn-tint: rgba(255, 181, 71, 0.12);
+  --warn-glow: rgba(255, 181, 71, 0.35);
+  --bad: #ff4d6d;
+  --bad-tint: rgba(255, 77, 109, 0.12);
+  --bad-glow: rgba(255, 77, 109, 0.35);
+  --decoy: #c77dff;
+  --decoy-tint: rgba(199, 125, 255, 0.12);
+  --decoy-glow: rgba(199, 125, 255, 0.35);
+  --decoy-hot: #ff4fd8;
+  --decoy-hot-tint: rgba(255, 79, 216, 0.14);
+  --decoy-hot-glow: rgba(255, 79, 216, 0.4);
+  --chain: #3ee8ff;
+  --chain-tint: rgba(62, 232, 255, 0.12);
+  --chain-glow: rgba(62, 232, 255, 0.35);
+
+  /* older names still used by components (kept so nothing breaks) */
+  --surface: var(--veil);
+  --brand-700: var(--brand-ink);
+  --brand-600: var(--brand);
+  --brand-50: var(--brand-tint);
+  --ok-50: var(--ok-tint);
+  --warn-50: var(--warn-tint);
+  --bad-50: var(--bad-tint);
+  --decoy-50: var(--decoy-tint);
+  --chain-50: var(--chain-tint);
+  --info: var(--brand-ink);
+  --info-50: var(--brand-tint);
 
   /* shadcn semantic tokens */
   --radius: 1rem;
   --background: var(--canvas);
   --foreground: var(--ink);
-  --card: #ffffff;
+  --card: var(--glass);
   --card-foreground: var(--ink);
-  --popover: #ffffff;
+  --popover: var(--solid);
   --popover-foreground: var(--ink);
-  --primary: var(--brand-700);
+  --primary: var(--brand-fill);
   --primary-foreground: #ffffff;
-  --secondary: var(--surface);
-  --secondary-foreground: var(--ink-2);
-  --muted: var(--surface);
+  --secondary: var(--veil-2);
+  --secondary-foreground: var(--ink);
+  --muted: var(--veil);
   --muted-foreground: var(--muted-ink);
-  --accent: var(--brand-50);
-  --accent-foreground: var(--brand-700);
+  --accent: var(--brand-tint);
+  --accent-foreground: var(--brand-ink);
   --destructive: var(--bad);
   --border: var(--line);
-  --input: var(--line);
-  --ring: var(--brand-600);
+  --input: var(--line-strong);
+  --ring: var(--brand);
   --chart-1: var(--ok);
   --chart-2: var(--decoy);
   --chart-3: var(--warn);
   --chart-4: var(--chain);
   --chart-5: var(--bad);
-  --sidebar: var(--surface);
+  --sidebar: var(--solid);
   --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--brand-700);
+  --sidebar-primary: var(--brand-fill);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: var(--brand-50);
-  --sidebar-accent-foreground: var(--brand-700);
+  --sidebar-accent: var(--brand-tint);
+  --sidebar-accent-foreground: var(--brand-ink);
   --sidebar-border: var(--line);
-  --sidebar-ring: var(--brand-600);
+  --sidebar-ring: var(--brand);
 
-  /* foundations */
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
-  --ease-out-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
+  /* type: the platform's system faces, no web font downloads */
+  --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-system-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+
+  /* depth */
+  --shadow-card: inset 0 1px 0 var(--highlight), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
+
+  /* motion: critically damped, no overshoot */
+  --ease-out-apple: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-press: 100ms;
   --duration-fast: 150ms;
   --duration-base: 220ms;
+}
+
+/* More contrast: defined borders, brighter secondary text, no glows. */
+@media (prefers-contrast: more) {
+  :root {
+    --line: rgba(148, 163, 255, 0.34);
+    --line-strong: rgba(148, 163, 255, 0.5);
+    --muted-ink: #b4bbdb;
+    --faint: #9aa3c7;
+    --brand-glow: transparent;
+    --ok-glow: transparent;
+    --warn-glow: transparent;
+    --bad-glow: transparent;
+    --decoy-glow: transparent;
+    --decoy-hot-glow: transparent;
+    --chain-glow: transparent;
+  }
+}
+
+/* Reduced transparency: every material becomes a solid surface (globals.css drops the blur). */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--solid);
+    --glass-chrome: var(--canvas-2);
+  }
 }

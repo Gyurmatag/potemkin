@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { EmptyState } from "@/components/brand-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConsoleJson } from "@/hooks/use-console-json";
 import type { SessionDetailResponse, TheaterEvent } from "@/lib/types";
@@ -46,35 +47,39 @@ export function TimelineList({
   if (newestFirst.length === 0) {
     if (loading) {
       return (
-        <div className="flex flex-col gap-3 py-2" aria-busy="true" aria-label="Loading the timeline">
+        <div className="flex flex-col gap-4 px-2 py-2.5" aria-busy="true" aria-label="Loading the timeline">
           {Array.from({ length: 5 }, (_, index) => (
             <div key={index} className="flex items-center gap-3">
-              <Skeleton className="size-7 rounded-full" />
+              <Skeleton className="size-2 rounded-full" />
               <Skeleton className="h-4 flex-1" />
             </div>
           ))}
         </div>
       );
     }
-    return <p className="py-6 text-sm text-muted-foreground">{error ?? emptyText}</p>;
+    return <EmptyState className="px-2">{error ?? emptyText}</EmptyState>;
   }
 
   return (
     <>
       {error ? (
-        <p aria-live="polite" className="pb-2 text-xs text-muted-foreground">
+        <p aria-live="polite" className="px-2 pb-2 text-xs text-muted-foreground">
           History could not be loaded ({error}); showing the live events only.
         </p>
       ) : null}
-      <ol aria-label="Timeline, newest first" className="flex flex-col divide-y divide-line/60">
+      {/* the rail: 1 px, through the centre of every row's node (Row: px-2 + a 1rem node column) */}
+      <ol
+        aria-label="Timeline, newest first"
+        className="relative flex flex-col gap-0.5 before:absolute before:inset-y-3 before:left-[15.5px] before:w-px before:bg-[linear-gradient(to_bottom,var(--line-strong),var(--line)_70%,transparent)]"
+      >
         {newestFirst.map((item) => (
-          <li key={item.key} className="animate-in fade-in-0 slide-in-from-top-1 duration-200 ease-out">
+          <li key={item.key} className="enter-row">
             <TimelineRow item={item} />
           </li>
         ))}
       </ol>
       {limit && items.length > limit ? (
-        <p className="pt-3 text-xs text-muted-foreground">
+        <p className="px-2 pt-3 text-xs text-muted-foreground">
           Showing the latest {limit} of {items.length} events. Open the session for the full timeline.
         </p>
       ) : null}

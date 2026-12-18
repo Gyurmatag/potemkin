@@ -3,12 +3,15 @@
 @import "shadcn/tailwind.css";
 @import "./tokens.css";
 
-/* Light only: the demo runs on a projector and a phone; one tested theme beats two half-tested ones. */
+/*
+ * Dark only ("Night shift at the perimeter", 2026-12-18): one tested theme for the projector and the
+ * phone. Materials, background, motion and the accessibility overrides live here; values in tokens.css.
+ */
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-heading: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--font-system);
+  --font-heading: var(--font-system);
+  --font-mono: var(--font-system-mono);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -55,12 +58,31 @@
   --color-chain-50: var(--chain-50);
   --color-decoy: var(--decoy);
   --color-decoy-50: var(--decoy-50);
+  --color-decoy-hot: var(--decoy-hot);
+  --color-decoy-hot-tint: var(--decoy-hot-tint);
+  --color-ok-tint: var(--ok-tint);
+  --color-warn-tint: var(--warn-tint);
+  --color-bad-tint: var(--bad-tint);
+  --color-decoy-tint: var(--decoy-tint);
+  --color-chain-tint: var(--chain-tint);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-fill: var(--brand-fill);
+  --color-brand-tint: var(--brand-tint);
   --color-brand-700: var(--brand-700);
   --color-brand-600: var(--brand-600);
   --color-brand-50: var(--brand-50);
   --color-surface: var(--surface);
+  --color-veil: var(--veil);
+  --color-veil-2: var(--veil-2);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-faint: var(--faint);
+  --color-canvas: var(--canvas);
+  --color-solid: var(--solid);
+  --color-solid-2: var(--solid-2);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -70,9 +92,10 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  --shadow-soft: var(--shadow-soft);
+  --shadow-soft: var(--shadow-card);
   --ease-apple: var(--ease-out-apple);
 }
+
 
 @layer base {
   * {
@@ -80,14 +103,54 @@
   }
   html {
     @apply font-sans antialiased;
+    background-color: var(--canvas);
     text-rendering: optimizeLegibility;
+    font-optical-sizing: auto;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
     margin: 0;
+    background: transparent;
+    letter-spacing: -0.005em;
+  }
+  /*
+   * The night sky behind every screen: static, never animated. A faint 48 px survey grid that fades
+   * toward the edges, and two low glows (indigo top left, violet bottom right).
+   */
+  body::before,
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  body::before {
+    background:
+      radial-gradient(60rem 40rem at 8% -10%, rgba(110, 123, 255, 0.16), transparent 60%),
+      radial-gradient(56rem 40rem at 105% 110%, rgba(199, 125, 255, 0.11), transparent 60%),
+      linear-gradient(180deg, var(--canvas) 0%, var(--canvas-2) 100%);
+  }
+  body::after {
+    background-image:
+      linear-gradient(to right, rgba(148, 163, 255, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148, 163, 255, 0.045) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-position: center top;
+    mask-image: radial-gradient(ellipse 75% 65% at 50% 30%, #000 0%, transparent 100%);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   a {
     color: inherit;
+  }
+  ::selection {
+    background: var(--brand-tint);
+    color: var(--ink);
   }
   :focus-visible {
     outline-offset: 2px;
@@ -99,8 +162,105 @@
   .page-shell {
     @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
   }
+
+  /*
+   * Glass: the one material for cards. Never stack it on itself: anything nested inside uses
+   * the solid surface or a veil tint instead.
+   */
+  .glass {
+    background-color: var(--glass);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Floating chrome (the sticky header): darker, thicker material; content scrolls underneath. */
+  .glass-chrome {
+    background-color: var(--glass-chrome);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(150%);
+  }
+
+  /*
+   * The hero frame: a 1 px gradient border (brand to decoy) by the background-clip technique. The
+   * fill is solid, so the gradient never shows through translucency.
+   */
+  .hero-frame {
+    border: 1px solid transparent;
+    background:
+      radial-gradient(36rem 18rem at 0% 0%, rgba(110, 123, 255, 0.14), transparent 70%) padding-box,
+      radial-gradient(28rem 16rem at 100% 100%, rgba(199, 125, 255, 0.1), transparent 70%) padding-box,
+      linear-gradient(var(--solid), var(--solid)) padding-box,
+      linear-gradient(135deg, var(--brand) 0%, rgba(140, 124, 255, 0.5) 50%, var(--decoy) 100%) border-box;
+    box-shadow:
+      inset 0 1px 0 var(--highlight),
+      0 18px 48px -24px var(--brand-glow),
+      0 12px 32px -16px rgba(0, 0, 0, 0.7);
+  }
+
+  /* New rows and timeline entries: opacity and 6 px of travel, critically damped, no overshoot. */
+  .enter-row {
+    animation: pk-enter var(--duration-base) var(--ease-out-apple) both;
+  }
+
+  /* The live dot: a soft ring that breathes every 2 s while the stream is connected. */
+  .live-dot {
+    position: relative;
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--ok);
+    box-shadow: 0 0 10px var(--ok-glow);
+  }
+  .live-dot[data-live="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--ok);
+    animation: pk-pulse 2s var(--ease-out-apple) infinite;
+  }
+  .live-dot[data-live="false"] {
+    background: var(--warn);
+    box-shadow: 0 0 10px var(--warn-glow);
+  }
 }
 
+@keyframes pk-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pk-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pk-pulse {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+/* Reduced motion: no travel, no pulse; entries still cross-fade so new facts stay noticeable. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -109,5 +269,28 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .enter-row {
+    animation-name: pk-fade !important;
+    animation-duration: var(--duration-base) !important;
+  }
+  .live-dot::after {
+    display: none;
+  }
+}
+
+/* Reduced transparency: solid surfaces, no blur. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-chrome {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* More contrast: defined borders everywhere. */
+@media (prefers-contrast: more) {
+  .glass {
+    border-color: var(--line-strong);
   }
 }

@@ -3,6 +3,7 @@
 import { ArrowLeft, ArrowUpRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
+import { EmptyState } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,11 +50,8 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
   if (timeline.status === 404) {
     return (
       <Shell>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">No session with this id</CardTitle>
-            <CardDescription>It may belong to another day's database, or the link is incomplete.</CardDescription>
-          </CardHeader>
+        <Card className="py-0">
+          <EmptyState title="No session with this id">It may belong to another day's database, or the link is incomplete.</EmptyState>
         </Card>
       </Shell>
     );
@@ -66,7 +64,7 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <h1 className="truncate font-mono text-2xl font-medium tracking-tight">{session?.tag ?? sessionId}</h1>
+            <h1 className="truncate font-mono text-[1.75rem] leading-9 font-semibold tracking-[-0.02em] text-ink">{session?.tag ?? sessionId}</h1>
             {session ? <StatusChip session={session} /> : <Skeleton className="h-6 w-24 rounded-full" />}
             {session?.demo ? <Pill tone="neutral">Our attacker</Pill> : null}
           </div>
@@ -114,7 +112,7 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
         </Card>
 
         <div className="flex flex-col gap-4">
-          <Card>
+          <Card className={cn(session?.shadowId && "border-dashed border-[rgba(199,125,255,0.6)]")}>
             <CardHeader>
               <CardTitle className="text-base">Village</CardTitle>
               <CardDescription>The session's own Daytona sandbox, running a decoy copy of the app.</CardDescription>
@@ -204,7 +202,7 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
                       <TableCell className="max-w-[22rem]">
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs break-all">{artifact.path}</span>
-                          {artifact.generated ? <Pill tone="decoy">generated now</Pill> : <Pill tone="neutral">seeded</Pill>}
+                          {artifact.generated ? <Pill tone="hot">generated now</Pill> : <Pill tone="neutral">seeded</Pill>}
                         </span>
                       </TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground">{artifact.contentType}</TableCell>
@@ -229,7 +227,7 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
           </CardHeader>
           <CardContent>
             {detail && detail.honeytokens.length > 0 ? (
-              <ul className="flex flex-col divide-y divide-line/60 text-sm">
+              <ul className="flex flex-col divide-y divide-line text-sm">
                 {detail.honeytokens.map((token) => (
                   <li key={`${token.kind}:${token.issuedAt}`} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
                     <span>{humanize(token.kind)}</span>
@@ -268,10 +266,10 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-5 py-8 sm:px-8">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-5 pt-6 pb-10 sm:px-8">
       <Link
         href="/"
-        className="flex w-fit items-center gap-1.5 rounded-full text-sm text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="-ml-2 flex w-fit items-center gap-1.5 rounded-full px-2 py-1 text-sm text-muted-foreground transition-[color,background-color,transform] duration-150 ease-apple outline-none hover:bg-veil hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] active:duration-100"
       >
         <ArrowLeft aria-hidden className="size-4" />
         Theater
@@ -323,7 +321,7 @@ function SignalsList({
         return (
           <li key={`${signal.kind}:${signal.at}:${index}`} className="flex flex-col gap-0.5">
             <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-              <span className={confirming ? "text-bad" : harnessOnly ? "text-foreground" : "text-warn"}>{signalLabel(signal.kind)}</span>
+              <span className={confirming ? "text-bad" : harnessOnly ? "text-ink" : "text-warn"}>{signalLabel(signal.kind)}</span>
               {confirming ? <Pill tone="bad">confirms</Pill> : harnessOnly ? <Pill tone="neutral">harness guess only</Pill> : <Pill tone="warn">suspicion</Pill>}
               <span className="font-mono text-xs font-normal text-muted-foreground">{formatClock(signal.at)}</span>
             </p>

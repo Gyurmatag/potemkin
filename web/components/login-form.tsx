@@ -52,7 +52,7 @@ export function LoginForm({ next }: { next?: string }) {
           onChange={(event) => setPasscode(event.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "passcode-error" : undefined}
-          className="h-11"
+          className="h-11 font-mono tracking-[0.08em]"
           required
         />
         {error ? (

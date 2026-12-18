@@ -2,6 +2,7 @@
 
 import { RefreshCw } from "lucide-react";
 import { useMemo } from "react";
+import { EmptyState } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,11 +45,11 @@ export function LedgerView() {
   }, [data]);
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-5 py-8 sm:px-8">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-5 pt-8 pb-10 sm:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Ledger</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+          <h1 className="text-[2rem] leading-10 font-semibold tracking-[-0.025em] text-ink">Ledger</h1>
+          <p className="max-w-2xl text-[0.9375rem] leading-6 text-muted-foreground">
             Attacker wallets reported to the ThreatLedger contract on the Avalanche Fuji testnet. Any company or contract can
             check this list; the BountyVault refuses to pay a reported address.
           </p>
@@ -86,14 +87,14 @@ export function LedgerView() {
                 </div>
               )
             ) : data.contract === null ? (
-              <p className="text-sm text-muted-foreground">
+              <EmptyState className="px-0 py-4">
                 The ThreatLedger address is not configured yet. Reports appear here once the contract is deployed on Fuji.
-              </p>
+              </EmptyState>
             ) : data.reports.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
+              <EmptyState className="px-0 py-4">
                 No reports yet. When an attacker drains a canary wallet, its address is reported here with the hash of the
                 evidence, and the transaction links to Snowtrace.
-              </p>
+              </EmptyState>
             ) : (
               <Table>
                 <TableHeader>
@@ -136,11 +137,11 @@ export function LedgerView() {
           </CardHeader>
           <CardContent>
             {reporters.length > 0 ? (
-              <ul className="flex flex-col divide-y divide-line/60">
+              <ul className="flex flex-col divide-y divide-line">
                 {reporters.map((reporter) => (
                   <li key={reporter.address} className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0">
                     <span className="flex items-center justify-between gap-2 text-sm">
-                      <span className="font-medium">{reporter.label || "Unnamed reporter"}</span>
+                      <span className="font-medium text-ink">{reporter.label || "Unnamed reporter"}</span>
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {formatCount(reporter.reports)} {reporter.reports === 1 ? "report" : "reports"}
                       </span>

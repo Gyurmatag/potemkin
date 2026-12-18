@@ -23,14 +23,14 @@ export function CallList({
       {threads.map((thread) => {
         const selected = thread.callId === selectedId;
         return (
-          <li key={thread.callId} className="animate-in fade-in-0 slide-in-from-top-2 duration-200 ease-out">
+          <li key={thread.callId} className="enter-row">
             <button
               type="button"
               aria-pressed={selected}
               onClick={() => onSelect(thread.callId)}
               className={cn(
-                "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 outline-none hover:bg-surface focus-visible:ring-3 focus-visible:ring-ring/50",
-                selected && "bg-brand-50 hover:bg-brand-50",
+                "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-[background-color,box-shadow,transform] duration-150 ease-apple outline-none hover:bg-veil focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.985] active:duration-100",
+                selected && "bg-brand-tint shadow-[inset_0_0_0_1px_rgba(110,123,255,0.35)] hover:bg-brand-tint",
               )}
             >
               <span className="flex min-w-0 items-center gap-2 text-sm">
@@ -63,7 +63,7 @@ export function CallConversation({ thread }: { thread: CallThread }) {
           {thread.lines.map((line) => {
             const desk = line.speaker === "help_desk";
             return (
-              <li key={line.key} className={cn("flex animate-in fade-in-0 duration-200", desk ? "justify-start" : "justify-end")}>
+              <li key={line.key} className={cn("enter-row flex", desk ? "justify-start" : "justify-end")}>
                 <div className={cn("flex max-w-[80%] flex-col gap-1", desk ? "items-start" : "items-end")}>
                   <span className="flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
                     {desk ? <PhoneCall aria-hidden className="size-3" /> : <Bot aria-hidden className="size-3" />}
@@ -73,7 +73,7 @@ export function CallConversation({ thread }: { thread: CallThread }) {
                   <p
                     className={cn(
                       "rounded-2xl px-3.5 py-2 text-sm leading-5",
-                      desk ? "rounded-tl-md bg-surface" : "rounded-tr-md border border-line bg-background",
+                      desk ? "rounded-tl-md bg-veil-2 text-ink" : "rounded-tr-md border border-line-strong bg-solid text-ink",
                     )}
                   >
                     {line.text}

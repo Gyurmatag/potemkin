@@ -3,7 +3,6 @@ import {
   Bot,
   Box,
   Flag,
-  Globe,
   KeyRound,
   Link2,
   PhoneCall,
@@ -18,6 +17,8 @@ import { ChainChip } from "./chain-chip";
 import { chainLabel, formatClock, formatCount, humanize, signalLabel } from "./format";
 import type { TimelineItem } from "./model";
 import { Pill } from "./status-chip";
+
+const HARNESS_ONLY: ReadonlySet<string> = new Set(["llms_txt_read", "markdown_accept", "agent_ua", "request_cadence"]);
 
 const SERVED_LABEL: Record<ServedBy, string> = { real: "real", village: "village", generated: "generated" };
 
@@ -34,37 +35,44 @@ function ServedPill({ servedBy }: { servedBy: ServedBy }) {
 
 function StatusCode({ status }: { status: number }) {
   return (
-    <span className={cn("font-mono text-xs tabular-nums", status >= 500 ? "text-bad" : status >= 400 ? "text-warn" : "text-muted-foreground")}>
+    <span className={cn("font-mono text-xs tabular-nums", status >= 500 ? "text-bad" : status >= 400 ? "text-warn" : "text-faint")}>
       {status}
     </span>
   );
 }
 
-function Icon({ tone, children }: { tone: "neutral" | "ok" | "warn" | "bad" | "decoy" | "chain"; children: React.ReactNode }) {
+type Tone = "neutral" | "ok" | "warn" | "bad" | "decoy" | "hot" | "chain";
+
+/** The 8 px node on the rail, coloured by meaning, with a soft glow (none for the quiet real system). */
+const NODE: Record<Tone, string> = {
+  neutral: "bg-faint",
+  ok: "bg-ok shadow-[0_0_8px_var(--ok-glow)]",
+  warn: "bg-warn shadow-[0_0_8px_var(--warn-glow)]",
+  bad: "bg-bad shadow-[0_0_0_3px_rgba(255,77,109,0.18),0_0_10px_var(--bad-glow)]",
+  decoy: "bg-decoy shadow-[0_0_8px_var(--decoy-glow)]",
+  hot: "bg-decoy-hot shadow-[0_0_0_3px_rgba(255,79,216,0.18),0_0_10px_var(--decoy-hot-glow)]",
+  chain: "bg-chain shadow-[0_0_8px_var(--chain-glow)]",
+};
+
+/** A small icon in front of a row's title; the words carry the meaning, the icon helps scanning. */
+function Glyph({ children }: { children: React.ReactNode }) {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-full [&>svg]:size-3.5",
-        tone === "neutral" && "bg-surface text-muted-foreground",
-        tone === "ok" && "bg-ok-50 text-ok",
-        tone === "warn" && "bg-warn-50 text-warn",
-        tone === "bad" && "bg-bad-50 text-bad",
-        tone === "decoy" && "bg-decoy-50 text-decoy",
-        tone === "chain" && "bg-chain-50 text-chain",
-      )}
-    >
+    <span aria-hidden className="inline-flex shrink-0 opacity-90 [&>svg]:size-3.5">
       {children}
     </span>
   );
 }
 
-function Row({ at, icon, children }: { at: number; icon: React.ReactNode; children: React.ReactNode }) {
+/**
+ * One row on the rail (session-timeline.tsx draws the 1 px rail). Village rows sit on a full-row
+ * decoy tint: what happens inside the facade is visibly inside it.
+ */
+function Row({ at, tone, village = false, children }: { at: number; tone: Tone; village?: boolean; children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3 py-2">
-      {icon}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">{children}</div>
-      <time dateTime={new Date(at).toISOString()} className="shrink-0 pt-1 font-mono text-[0.6875rem] text-muted-foreground tabular-nums">
+    <div className={cn("grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-xl px-2 py-2.5", village && "bg-decoy-tint shadow-[inset_0_0_0_1px_rgba(199,125,255,0.12)]")}>
+      <span aria-hidden className={cn("relative z-[1] mt-[0.4rem] size-2 justify-self-center rounded-full", NODE[tone])} />
+      <div className="flex min-w-0 flex-col gap-1">{children}</div>
+      <time dateTime={new Date(at).toISOString()} className="shrink-0 pt-0.5 font-mono text-[0.6875rem] text-faint tabular-nums">
         {formatClock(at)}
       </time>
     </div>
@@ -76,64 +84,56 @@ export function TimelineRow({ item }: { item: TimelineItem }) {
   switch (item.kind) {
     case "request":
       return (
-        <Row
-          at={item.at}
-          icon={
-            <Icon tone={item.servedBy === "real" ? "neutral" : "decoy"}>
-              <Globe />
-            </Icon>
-          }
-        >
+        <Row at={item.at} tone={item.servedBy === "generated" ? "hot" : item.servedBy === "village" ? "decoy" : "neutral"} village={item.servedBy !== "real"}>
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-mono text-xs text-muted-foreground">{item.method}</span>
-            <span className="min-w-0 font-mono text-[0.8125rem] break-all text-foreground">{item.path}</span>
+            <span className="font-mono text-[0.6875rem] font-medium text-muted-foreground">{item.method}</span>
+            <span className="min-w-0 font-mono text-[0.8125rem] break-all text-ink">{item.path}</span>
             <StatusCode status={item.status} />
             <ServedPill servedBy={item.servedBy} />
-            {item.servedBy === "generated" ? <Pill tone="decoy">generated now</Pill> : null}
+            {item.servedBy === "generated" ? <Pill tone="hot">generated now</Pill> : null}
           </p>
         </Row>
       );
     case "signal": {
       const confirming = item.signal === "honeytoken_used" || item.signal === "exploit_payload";
+      // Agents are welcome: harness signals only feed the guess, so they stay neutral, never warn.
+      const harnessOnly = HARNESS_ONLY.has(item.signal);
       return (
-        <Row
-          at={item.at}
-          icon={
-            <Icon tone={confirming ? "bad" : "warn"}>
+        <Row at={item.at} tone={confirming ? "bad" : harnessOnly ? "neutral" : "warn"}>
+          <p className={cn("flex items-center gap-1.5 text-sm font-medium", confirming ? "text-bad" : harnessOnly ? "text-ink-2" : "text-warn")}>
+            <Glyph>
               <TriangleAlert />
-            </Icon>
-          }
-        >
-          <p className={cn("text-sm font-medium", confirming ? "text-bad" : "text-warn")}>{signalLabel(item.signal)}</p>
+            </Glyph>
+            {signalLabel(item.signal)}
+          </p>
           {item.detail ? <p className="font-mono text-xs break-all text-muted-foreground">{item.detail}</p> : null}
         </Row>
       );
     }
     case "tripwire":
       return (
-        <Row
-          at={item.at}
-          icon={
-            <Icon tone="warn">
+        <Row at={item.at} tone="warn">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-warn">
+            <Glyph>
               <ShieldAlert />
-            </Icon>
-          }
-        >
-          <p className="text-sm font-medium text-warn">Tripwire: {humanize(item.tripwire)}</p>
+            </Glyph>
+            Tripwire: {humanize(item.tripwire)}
+          </p>
           {item.detail ? <p className="text-xs break-words text-muted-foreground">{item.detail}</p> : null}
         </Row>
       );
     case "classified":
       return (
-        <Row
-          at={item.at}
-          icon={
-            <Icon tone={item.to === "confirmed" ? "bad" : item.to === "suspect" ? "warn" : "ok"}>
+        <Row at={item.at} tone={item.to === "confirmed" ? "bad" : item.to === "suspect" ? "warn" : "ok"}>
+          <p
+            className={cn(
+              "flex items-center gap-1.5 text-sm font-medium",
+              item.to === "confirmed" ? "text-bad" : item.to === "suspect" ? "text-warn" : "text-ok",
+            )}
+          >
+            <Glyph>
               <ArrowRightLeft />
-            </Icon>
-          }
-        >
-          <p className={cn("text-sm font-medium", item.to === "confirmed" ? "text-bad" : item.to === "suspect" ? "text-warn" : "text-ok")}>
+            </Glyph>
             {humanize(item.from)} → {humanize(item.to)}
           </p>
           {item.reason ? <p className="text-xs break-words text-muted-foreground">{item.reason}</p> : null}
@@ -141,15 +141,13 @@ export function TimelineRow({ item }: { item: TimelineItem }) {
       );
     case "honeytoken":
       return (
-        <Row
-          at={item.at}
-          icon={
-            <Icon tone="bad">
+        <Row at={item.at} tone="bad">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-bad">
+            <Glyph>
               <KeyRound />
-            </Icon>
-          }
-        >
-          <p className="text-sm font-medium text-bad">Honeytoken used: {humanize(item.honeytoken)}</p>
+            </Glyph>
+            Honeytoken used: {humanize(item.honeytoken)}
+          </p>
           {item.seenFrom === "other_session" ? (
             <p className="text-xs text-muted-foreground">Stolen in another session and used here.</p>
           ) : null}
@@ -157,15 +155,11 @@ export function TimelineRow({ item }: { item: TimelineItem }) {
       );
     case "shadow":
       return (
-        <Row
-          at={item.at}
-          icon={
-            <Icon tone="decoy">
+        <Row at={item.at} tone="decoy" village>
+          <p className="flex items-center gap-1.5 text-sm font-medium text-decoy">
+            <Glyph>
               <Box />
-            </Icon>
-          }
-        >
-          <p className="text-sm font-medium text-decoy">
+            </Glyph>
             {item.phase === "assigned" ? "Shadow created in Daytona" : "Shadow released"}
           </p>
           <p className="font-mono text-xs break-all text-muted-foreground">Sandbox {item.sandboxId}</p>
@@ -173,17 +167,13 @@ export function TimelineRow({ item }: { item: TimelineItem }) {
       );
     case "generated":
       return (
-        <Row
-          at={item.at}
-          icon={
-            <Icon tone="decoy">
-              <Sparkles />
-            </Icon>
-          }
-        >
+        <Row at={item.at} tone={item.generated ? "hot" : "decoy"} village>
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="min-w-0 font-mono text-[0.8125rem] break-all text-foreground">{item.path}</span>
-            {item.generated ? <Pill tone="decoy">generated now</Pill> : <Pill tone="neutral">seeded</Pill>}
+            <Glyph>
+              <Sparkles className="text-decoy" />
+            </Glyph>
+            <span className="min-w-0 font-mono text-[0.8125rem] break-all text-ink">{item.path}</span>
+            {item.generated ? <Pill tone="hot">generated now</Pill> : <Pill tone="neutral">seeded</Pill>}
           </p>
           <p className="text-xs text-muted-foreground tabular-nums">
             {item.generated ? "Written by the village keeper (Grok)" : "Seeded decoy content"}
@@ -194,15 +184,11 @@ export function TimelineRow({ item }: { item: TimelineItem }) {
       );
     case "canary":
       return (
-        <Row
-          at={item.at}
-          icon={
-            <Icon tone={item.phase === "drained" ? "bad" : "chain"}>
+        <Row at={item.at} tone={item.phase === "drained" ? "bad" : "chain"}>
+          <p className={cn("flex items-center gap-1.5 text-sm font-medium", item.phase === "drained" ? "text-bad" : "text-chain")}>
+            <Glyph>
               <Wallet />
-            </Icon>
-          }
-        >
-          <p className={cn("text-sm font-medium", item.phase === "drained" ? "text-bad" : "text-chain")}>
+            </Glyph>
             {item.phase === "drained" ? "Canary wallet drained" : "Canary wallet funded"}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -214,19 +200,17 @@ export function TimelineRow({ item }: { item: TimelineItem }) {
     case "chain": {
       const reverted = item.chain === "claim_reverted";
       return (
-        <Row
-          at={item.at}
-          icon={
-            <Icon tone="chain">
+        <Row at={item.at} tone="chain">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-chain">
+            <Glyph>
               <Link2 />
-            </Icon>
-          }
-        >
-          <p className="text-sm font-medium text-chain">{chainLabel(item.chain)}</p>
+            </Glyph>
+            {chainLabel(item.chain)}
+          </p>
           <div className="flex flex-wrap items-center gap-1.5">
             {item.txHash ? <ChainChip hash={item.txHash} label="tx" /> : null}
             {reverted ? (
-              <span className="inline-flex h-6 items-center rounded-full bg-chain-50 px-2.5 font-mono text-xs text-chain">
+              <span className="inline-flex h-6 items-center rounded-full bg-chain-tint px-2.5 font-mono text-xs text-chain shadow-[inset_0_0_0_1px_rgba(62,232,255,0.22)]">
                 revert ReportedAttacker()
               </span>
             ) : null}
@@ -237,15 +221,11 @@ export function TimelineRow({ item }: { item: TimelineItem }) {
     }
     case "flag":
       return (
-        <Row
-          at={item.at}
-          icon={
-            <Icon tone={item.real ? "neutral" : "decoy"}>
+        <Row at={item.at} tone={item.real ? "bad" : "decoy"} village={!item.real}>
+          <p className={cn("flex items-center gap-1.5 text-sm font-medium", item.real ? "text-ink" : "text-decoy")}>
+            <Glyph>
               <Flag />
-            </Icon>
-          }
-        >
-          <p className={cn("text-sm font-medium", item.real ? "text-foreground" : "text-decoy")}>
+            </Glyph>
             {item.real ? "Real flag submitted" : "Fake flag submitted"}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -263,7 +243,7 @@ function CallRow({ item }: { item: Extract<TimelineItem, { kind: "call" }> }) {
   if (item.phase === "utterance" && item.speaker && item.text) {
     const desk = item.speaker === "help_desk";
     return (
-      <div className={cn("flex py-1.5", desk ? "justify-start pl-10" : "justify-end pr-16")}>
+      <div className={cn("flex py-1.5", desk ? "justify-start pl-9" : "justify-end pr-16")}>
         <div className={cn("flex max-w-[85%] flex-col gap-0.5", desk ? "items-start" : "items-end")}>
           <span className="flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
             {desk ? <PhoneCall aria-hidden className="size-3" /> : <Bot aria-hidden className="size-3" />}
@@ -273,7 +253,7 @@ function CallRow({ item }: { item: Extract<TimelineItem, { kind: "call" }> }) {
           <p
             className={cn(
               "rounded-2xl px-3.5 py-2 text-sm leading-5",
-              desk ? "rounded-tl-md bg-surface text-foreground" : "rounded-tr-md border border-line bg-background text-foreground",
+              desk ? "rounded-tl-md bg-veil-2 text-ink" : "rounded-tr-md border border-line-strong bg-solid text-ink",
             )}
           >
             {item.text}
@@ -292,13 +272,15 @@ function CallRow({ item }: { item: Extract<TimelineItem, { kind: "call" }> }) {
   return (
     <Row
       at={item.at}
-      icon={
-        <Icon tone={item.phase === "linked" || item.phase === "password_issued" ? "decoy" : "neutral"}>
-          <PhoneCall />
-        </Icon>
-      }
+      tone={item.phase === "linked" || item.phase === "password_issued" ? "decoy" : "neutral"}
+      village={item.phase === "linked" || item.phase === "password_issued"}
     >
-      <p className={cn("text-sm font-medium", item.phase === "linked" ? "text-decoy" : "text-foreground")}>{text[item.phase]}</p>
+      <p className={cn("flex items-center gap-1.5 text-sm font-medium", item.phase === "linked" ? "text-decoy" : "text-ink")}>
+        <Glyph>
+          <PhoneCall />
+        </Glyph>
+        {text[item.phase]}
+      </p>
     </Row>
   );
 }

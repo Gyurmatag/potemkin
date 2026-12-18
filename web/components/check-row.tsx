@@ -12,16 +12,16 @@ export function CheckRow({ check }: { check: CheckResult }) {
         aria-hidden
         className={cn(
           "mt-0.5 size-5 shrink-0",
-          state === "ok" && "text-ok",
-          state === "bad" && "text-bad",
-          state === "skipped" && "text-muted-foreground",
+          state === "ok" && "text-ok drop-shadow-[0_0_6px_var(--ok-glow)]",
+          state === "bad" && "text-bad drop-shadow-[0_0_6px_var(--bad-glow)]",
+          state === "skipped" && "text-faint",
         )}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-baseline justify-between gap-4">
-          <p className="font-medium">{check.label}</p>
+          <p className="font-medium text-ink">{check.label}</p>
           {check.ms !== undefined ? (
-            <p className="font-mono text-xs text-muted-foreground tabular-nums">{check.ms} ms</p>
+            <p className="font-mono text-xs text-faint tabular-nums">{check.ms} ms</p>
           ) : null}
         </div>
         <p className={cn("text-sm break-words", state === "bad" ? "text-bad" : "text-muted-foreground")}>

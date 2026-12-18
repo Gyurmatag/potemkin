@@ -57,7 +57,7 @@ export function LaunchButton({ run }: { run: RunState }) {
 
   return (
     <Button size="lg" className="h-10 px-4 text-[0.9375rem]" onClick={() => void launch()} disabled={busy || sending} aria-live="polite">
-      {busy ? <span aria-hidden className="size-2 animate-pulse rounded-full bg-info-50" /> : <Play aria-hidden />}
+      {busy ? <span aria-hidden className="size-2 animate-pulse rounded-full bg-white/85" /> : <Play aria-hidden />}
       {label}
     </Button>
   );

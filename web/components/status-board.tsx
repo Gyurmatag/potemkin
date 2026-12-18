@@ -111,7 +111,7 @@ export function StatusBoard({ signedIn, aiRoute }: { signedIn: boolean; aiRoute:
             ) : aiLoading ? (
               <RowsSkeleton count={3} />
             ) : (
-              <p className="text-sm text-muted-foreground">Not tested yet.</p>
+              <p className="text-sm text-faint">Not tested yet.</p>
             )}
           </CardContent>
         </Card>

@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/brand-mark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useNow } from "@/hooks/use-theater";
 import { cn } from "@/lib/utils";
@@ -26,13 +27,10 @@ export function SessionList({
 
   if (sessions.length === 0) {
     return (
-      <div className="flex flex-col gap-1.5 px-5 py-8 text-sm">
-        <p className="font-medium">{loading ? "Waiting for the first session…" : "No sessions yet"}</p>
-        <p className="text-muted-foreground">
-          Every visitor of the target app appears here the moment it sends a request: its status, a heuristic guess of the
-          agent harness, its request count and its last activity.
-        </p>
-      </div>
+      <EmptyState title={loading ? "Waiting for the first session…" : "No sessions yet"}>
+        Every visitor of the target app appears here the moment it sends a request: its status, a heuristic guess of the agent
+        harness, its request count and its last activity.
+      </EmptyState>
     );
   }
 
@@ -41,19 +39,19 @@ export function SessionList({
       {sessions.map((session) => {
         const selected = session.id === selectedId;
         return (
-          <li key={session.id} className="animate-in fade-in-0 slide-in-from-top-2 duration-200 ease-out">
+          <li key={session.id} className="enter-row">
             <button
               type="button"
               aria-pressed={selected}
               onClick={() => onSelect(session.id)}
               className={cn(
-                "flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 outline-none hover:bg-surface focus-visible:ring-3 focus-visible:ring-ring/50",
-                selected && "bg-brand-50 hover:bg-brand-50",
+                "flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-[background-color,box-shadow,transform] duration-150 ease-apple outline-none hover:bg-veil focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.985] active:duration-100",
+                selected && "bg-brand-tint shadow-[inset_0_0_0_1px_rgba(110,123,255,0.35)] hover:bg-brand-tint",
               )}
             >
               <span className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className={cn("truncate font-mono text-[0.8125rem]", selected ? "text-brand-700" : "text-foreground")}>
+                  <span className={cn("truncate font-mono text-[0.8125rem] font-medium", selected ? "text-brand-ink" : "text-ink")}>
                     {session.tag}
                   </span>
                   {session.demo ? (
@@ -87,7 +85,7 @@ function HarnessGuess({ guess }: { guess: SessionRow["harnessGuess"] }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-foreground/80">{guess.label}</span>
+          <span className="truncate text-ink-2">{guess.label}</span>
           <Pill tone="neutral">heuristic</Pill>
         </span>
       </TooltipTrigger>
