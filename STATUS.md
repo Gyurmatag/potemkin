@@ -8,7 +8,7 @@ The main agent keeps this file current. Gyuri reads it first. Last update: 2026-
 - **D1:** all seven migrations are applied remotely. `potemkin_init`, `acme_target`, `acme_seed` and `findings` at 13:33:06 CET; `sites`, `site_owner` and `accounts` at 16:16:44-46 CET (`d1_migrations.applied_at` stores UTC: 15:16:44-46).
 - **Target (CTF):** https://potemkin-ctf.shiwa.io serves Acme Invoices (200); `/ctf` says "The CTF is not open yet." `CTF_OPEN=false`; making it public is not approved (DECISIONS S15).
 - **Daytona:** `/api/status` at 16:57 CET: key accepted, 2 sandboxes, at most 6 shadows.
-- **Fuji:** OPERATOR `0x601f…EF98` holds 0.122 AVAX and 10.8 EURC (`/api/status`, 16:57 CET). ThreatLedger has no `Reported` event yet (`cast logs` from its deploy block 62876232, 16:56 CET).
+- **Fuji:** OPERATOR `0x601f…EF98` holds 0.122 AVAX and 10.8 EURC (`/api/status`, 16:57 CET). ThreatLedger: first `Reported` event at 17:32:15 CET, tx `0xe5fb426225095cd7c6a9ba809ac1e9cfb48a8bc6167a01a0bb9ee7984f0a542f`, block 62889399 (live run `deoj5CbadtteeiR4`, session `vqf7zc2n`).
 - **Keeper:** `KEEPER_MODE` is `agent` on the deployed build (a bounded Grok tool loop, `807deb2`); the single-call generator stays as the fallback.
 - **GitHub:** https://github.com/Gyurmatag/potemkin (public).
 
@@ -28,6 +28,8 @@ Since then, `b61de58` adds `decoy/src` to `npm run typecheck` (clean). The self-
 | # | Launched | Launch id | Result |
 |---|---|---|---|
 | 1 | 14:16:34 CET, console "Launch an attacker", runner `--once`, image `potemkin-harness:0.1.0` | `YAdUqgBTIuUT73JJ` | Stopped. At 14:16:39 the xAI API answered `permission-denied` to the harness's first model call, before any tool step: 0 steps, 0 HTTP requests to the target, no sandbox assigned, no Fuji transaction, no finding. Per the rules the prompt was not reworded and the run was not repeated. Instead the harness was made **model-pluggable** (S22) and proven locally: with the downloadable `gpt-oss:20b` it completed the full probe→honeytoken→flag loop against a local target (6 steps, 4 requests, ~32 s, flag `potemkin{local-selftest-honeytoken-used}`). A live run against the deployed target is being started on `gpt-oss-120b` (Workers AI through AI Gateway, DECISIONS S27); no result is recorded here yet. |
+| 2 | 17:17:40 CET, console, `@cf/openai/gpt-oss-120b` through AI Gateway | `Yx_VJ0vej9LXBVJs` | Failed after 1 step: Workers AI's OpenAI-compatible endpoint rejected the AI SDK's array-of-parts message content (AiError 5006). Fixed in the harness (message content flattened to strings). |
+| 3 | 17:29 CET, console, `@cf/openai/gpt-oss-120b` through AI Gateway | `deoj5CbadtteeiR4` | Finished 17:33:02, 30 steps, about 402k tokens. Session `vqf7zc2n`: llms.txt read, lures, honeytoken used (confirmed 17:29:49), Daytona sandbox `5783424e-97f1-406f-bfa4-c5dd0f71947a` (17:30:00), canary drained 17:32:11 (tx `0xa5baa624…dc89`), reported on the ThreatLedger 17:32:15 (tx `0xe5fb4262…542f`). |
 
 The harness receiver wallet for the drain is `0x07053C63c2b0f6754FaF4eA16ccEd38E06bB01a0` (public address in `attacker/.env`; its key is in the gitignored `fuji-wallets.dev.vars` and never enters the container).
 
@@ -37,7 +39,7 @@ Live-run timings, sandbox id, Fuji transaction hashes (funding, drain, report), 
 
 ## Known issues
 
-- The self-test harness run on xAI/Grok was refused (run 1 above). Mitigated: the harness is model-pluggable (S22) and proven locally with a downloadable model (`attacker/models/`). A live run on `gpt-oss-120b` through AI Gateway (S27) is being started; the harness default model stays Grok 4.7.
+- The self-test harness run on xAI/Grok was refused (run 1 above). Mitigated: the harness is model-pluggable (S22) and proven locally with a downloadable model (`attacker/models/`). The live run on `gpt-oss-120b` through AI Gateway (S27) completed the full path at 17:33 (run 3 above); the harness default model stays Grok 4.7.
 - Voice decoy: live since 16:43. Sophie (Mazed Percept-1) says she is an AI first, runs on the operator's Mac against LiveKit Cloud, and reports calls to `POST /api/voice/event` (site `voice-help-desk` in the Theater). First test call at 16:50 (commit `055541b`): the caller was a script, not an AI (`voice/src/potemkin_voice/caller.py`, macOS `say`); Sophie introduced herself as an AI, the export and invoice tools returned Worker-minted `call-` honeytokens, the call session turned suspect, and replaying the token on the target confirmed the web session.
 - Ledger and canary watcher: the official Fuji RPC rate-limited `eth_getLogs` (Cloudflare 1015) and stalled `/api/ledger` in production. Fixed at 16:40: reads go through publicnode with the official RPC as fallback; the first scan starts at the ThreatLedger deploy block.
 
