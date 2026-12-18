@@ -42,7 +42,7 @@ forge script script/Deploy.s.sol --rpc-url fuji --broadcast
 
 The signer is either `OPERATOR_PRIVATE_KEY` (0x-prefixed) exported in the shell from the gitignored wallet file, never typed inline, or a Foundry keystore account (`--account <name> --sender 0x601f4f3640381CBD05C507Fe2C3D51Eca5baEF98`), which the Foundry docs recommend. Without either the script stops with `MissingOperator()`. The Fuji broadcast log under `broadcast/Deploy.s.sol/43113/` is the deployment record; keep `broadcast/` and `cache/` until the deployment completes so `--resume` works.
 
-Verify (Snowtrace runs on Routescan):
+Both deployed contracts are verified on Snowtrace (Routescan): [ThreatLedger](https://testnet.snowtrace.io/address/0x9bDD9d5B5878A140ecA6BC6717E0C3a1f961718E/contract/43113/code) and [BountyVault](https://testnet.snowtrace.io/address/0x80e5aad2d78827da24c99a6529bdc03e30ab2141/contract/43113/code). The commands used (Snowtrace runs on Routescan):
 
 ```shell
 forge verify-contract <LEDGER> src/ThreatLedger.sol:ThreatLedger --chain 43113 \

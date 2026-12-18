@@ -264,7 +264,7 @@ The Potemkin app starts from the deployed base. These decisions stay valid unles
 ### S14. ThreatLedger and BountyVault on Fuji (Gyuri's go, 2026-12-18)
 - **Done:** `forge script script/Deploy.s.sol --rpc-url fuji` simulated first, then broadcast with `--broadcast --slow`, signed by OPERATOR (key from `fuji-wallets.dev.vars`, checked to derive to `0x601f…F98`, never printed). Fees were about 6e-10 AVAX at a 160 wei gas price. Addresses and on-chain state are in `docs/WALLETS.md`; `cloudflare.config.ts` carries both addresses; `/status` checks them live.
 - **Broadcast log is committed:** `contracts/broadcast/Deploy.s.sol/43113/` holds only public chain data (forge writes the "sensitive values" to the git-ignored `cache/`; the logs were checked not to contain the key). Its transaction hashes match the strict 0x+64-hex pattern, so `contracts/broadcast/` is excluded from secretlint; dry runs stay ignored.
-- **Not done yet:** source verification on Routescan/Snowtrace (it publishes the source; waits for Gyuri's go), the production Worker redeploy that makes the addresses live on potemkin.shiwa.io (needs approval).
+- **Source verified (2026-12-18 17:08, the operator's go):** both contracts are verified on Routescan (Snowtrace) with `forge verify-contract` and the constructor arguments from the broadcast log; `getsourcecode` returns `ThreatLedger` and `BountyVault`, compiler v0.8.39. The addresses are live on potemkin.shiwa.io (`/ledger`, `/status`).
 - **Docs:** https://getfoundry.sh/guides/scripting-with-solidity · https://build.avax.network/docs/tooling/foundry
 - **Read:** 2026-12-18
 
