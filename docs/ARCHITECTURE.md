@@ -2,7 +2,109 @@
 
 Read with `AGENTS.md` and `docs/DECISIONS.md`. External API details were checked on 2026-12-18; if a doc differs when you build, the doc wins, so update DECISIONS.
 
-The two diagrams (one defended attack as a sequence, and the components with their code paths) are in the root [README.md](../README.md#one-defended-attack-end-to-end); this file is the longer reference behind them.
+## 0. Overview
+
+The same diagram is in the root [README.md](../README.md#architecture), next to a sequence diagram of one attack end to end. This file is the longer reference behind them.
+
+```mermaid
+flowchart TB
+    subgraph arrivals["Who arrives"]
+        people["People and well-behaved agents"]
+        hostile["Attacking AI agent"]
+        selftest["Our self-test attacker, Grok or gpt-oss-120b"]
+        welcomeSvc["Olostep and Apify, agents-are-welcome check"]
+        tagsite["Customer page with tag.js"]
+        voiceCaller["AI voice caller"]
+    end
+
+    subgraph worker["Cloudflare Worker, one deployment routed by host"]
+        edgeP["Edge pipeline: session key, rate limit, deterministic classifier"]
+        sessionDO["Session DO: verdict, honeytokens, canary"]
+        target["Real app: Acme Invoices"]
+        proxy["Village proxy"]
+        keeper["Village keeper agent"]
+        tagapi["Tag endpoints"]
+        voiceapi["Voice event API"]
+        theater["Theater DO: live feed, chain watcher"]
+        writer["ChainWriter DO: signs transactions"]
+        mcp["Findings MCP server"]
+        consoleUI["Console: Theater, Findings, Ledger, Status, Sites, Settings"]
+        demo["Public demo page"]
+    end
+
+    subgraph daytona["Daytona, one sandbox per confirmed attacker"]
+        decoy["Decoy copy of the app, fake data, canary key"]
+    end
+
+    subgraph models["Models"]
+        gateway["Cloudflare AI Gateway"]
+        grok["xAI Grok, hosted key or BYOK"]
+    end
+
+    subgraph voicelane["Voice decoy"]
+        room["LiveKit room"]
+        percept["Mazed Percept-1 help desk, voice worker"]
+    end
+
+    subgraph fuji["Avalanche Fuji, chain 43113"]
+        canary["Canary wallet per session"]
+        ledger["ThreatLedger"]
+        vault["BountyVault"]
+    end
+
+    subgraph stores["Supporting stores"]
+        d1[("D1")]
+        r2[("R2")]
+        langfuse["Langfuse traces"]
+    end
+
+    coder["Team's coding agent"]
+
+    people --> edgeP
+    hostile --> edgeP
+    selftest -->|"only our own target"| edgeP
+    welcomeSvc -->|"one fetch each"| edgeP
+    tagsite -->|"bait and signals"| tagapi
+    voiceCaller --> room
+    percept --- room
+
+    edgeP -->|"observe"| sessionDO
+    edgeP -->|"normal or suspect"| target
+    edgeP -->|"confirmed"| proxy
+    proxy --> decoy
+    proxy -->|"page the decoy lacks"| keeper
+    keeper --> gateway
+    gateway --> grok
+
+    sessionDO -->|"assign sandbox, upload session env"| decoy
+    sessionDO -->|"fund canary"| writer
+    writer --> canary
+    hostile -.->|"drains the planted key"| canary
+    theater -->|"watch transfers"| canary
+    theater -->|"report drainer"| writer
+    writer -->|"report"| ledger
+    vault -.->|"isReported"| ledger
+
+    sessionDO -->|"events"| theater
+    tagapi --> theater
+    percept -->|"call steps"| voiceapi
+    voiceapi -->|"voice honeytoken"| d1
+    voiceapi --> theater
+    voiceCaller -.->|"replays the voice token on the web"| edgeP
+    theater -->|"WebSocket"| consoleUI
+    theater -->|"latest real run"| demo
+    consoleUI -.->|"operator starts check"| welcomeSvc
+    selftest -.->|"polls for launches"| consoleUI
+
+    sessionDO -->|"finding at confirmation"| d1
+    coder -->|"list, claim, resolve"| mcp
+    mcp --> d1
+    sessionDO -.-> langfuse
+    keeper -.-> langfuse
+    consoleUI -.->|"status round trip"| r2
+```
+
+Solid arrows are the request and data paths; dotted arrows are reads, side effects and operator actions. Code paths for each box are in section 1.
 
 ## 1. Repository layout (monorepo, root = `~/Desktop/potemkin`)
 
@@ -18,12 +120,16 @@ potemkin/
     worker/session.ts        Session Durable Object (one per client session)
     worker/theater.ts        Theater Durable Object (global aggregator, broadcasts to the console, launch queue, chain watcher, pool refill)
     worker/chain-writer.ts   ChainWriter DO (serialized transactions per key)
-    app/                     console pages (Theater, sessions, ledger, status), api routes, mcp/ (findings MCP server)
-    lib/                     ai (Grok), daytona (REST), village (pool, assign, proxy, keeper), chain (viem, watcher), findings, attacker (usage cache), obs (Langfuse OTLP), types
+    app/                     console pages (Theater, sessions, findings, ledger, status, onboarding = Sites, settings, demo, login, signup),
+                             api routes, mcp/ (findings MCP server), tag.js and t/ (one-line tag), demo-site (plain page carrying the tag)
+    lib/                     ai (Grok routes), daytona (REST), village (pool, assign, proxy, keeper), chain (viem, watcher), findings,
+                             attacker (launch queue, usage), tag (sites, bait, voice events), keys (BYOK envelope), auth.ts and email/ (Better Auth codes),
+                             welcome (Olostep, Apify), demo (public live view), obs (Langfuse OTLP), types
+    db/                      D1 schema (schema.ts, auth-schema.ts, keys-schema.ts)
   decoy/                     the village app for Node: src/server.ts + src/seed.ts, bundled into one file by web/scripts/build-decoy.mjs (no Dockerfile, no package.json)
-  attacker/                  our defensive self-test harness, loop runner and Grok Build container (section 8)
+  attacker/                  our defensive self-test harness, loop runner, Grok Build container and local models (section 8)
   contracts/                 Foundry: ThreatLedger.sol, BountyVault.sol, tests, deploy script, broadcast log
-  voice/                     voice honeypot help desk (Python, uv; Percept-1 over LiveKit), scaffold
+  voice/                     voice help-desk decoy (Python, uv; Mazed Percept-1 in a LiveKit room), section 7
   spikes/                    feasibility spikes (b-daytona/RESULT.md)
 ```
 
@@ -96,6 +202,7 @@ every request -> Theater DO event (broadcast) + D1 row + Langfuse span (waitUnti
   { status: 200 | 403 | 404, contentType: string, body: string, plantHoneytokens: boolean }
   ```
   The context is the session's previously generated artifact list. A deterministic filter rejects any output that tells an agent to run local commands or read local files. Honeytokens are inserted by code. The result is cached in the Session DO SQLite and served. Budget: a maximum number of generations per session and per hour (parameters). The demo paths are pre-warmed. The console shows a "generated now" badge.
+- **Whose key (DECISIONS S26):** the keeper resolves the key per session: `sessions.site` → `sites.owner_user_id` → that account's own xAI key from `account_keys` (AES-256-GCM, key-encryption key derived from `SESSION_SECRET` by HKDF, `web/lib/keys/envelope.ts`), else the hosted key. A customer key goes through the AI Gateway binding like the hosted one, so the call is still logged; the trace records only `village.key_source` (customer or hosted). Known gap: a confirmed tag visitor is diverted to the shared decoy host, which starts a new edge session without `site`, so those calls use the hosted key.
 
 ## 5. Durable Objects
 
@@ -127,6 +234,7 @@ every request -> Theater DO event (broadcast) + D1 row + Langfuse span (waitUnti
 - The static `CANARY` wallet from `fuji-wallets.dev.vars` (5 EURC) is the fallback bait when the budget floor is reached.
 
 ### Watcher (in Theater, alarm every few seconds while sessions are active)
+- Reads go through a viem fallback transport (`web/lib/chain/rpc.ts`): `FUJI_RPC_URL` (publicnode) first, the official RPC as the fallback, because the official RPC rate-limits `eth_getLogs` from shared egress. The Ledger's first scan starts at the ThreatLedger deploy block.
 - `getLogs` for EURC `Transfer` events from any active canary, plus AVAX balance drops.
 - On a drain:
   1. the destination address is the attacker's wallet
@@ -155,13 +263,15 @@ For suspect sessions on `/api/v1/*`:
 
 Use `@x402/hono` on the target Hono app. Only after everything else works.
 
-## 7. Voice decoy (Mazed Percept-1, scaffold)
+## 7. Voice decoy (Mazed Percept-1)
 
 - **What Mazed offers (DECISIONS S10):** Percept-1 joins a **LiveKit room** as a participant; there is no phone number and no webhook, and the only SDK is the Python `livekit-plugins-mazed`. So the voice lane is a separate `uv` project in `voice/`, not part of the Worker. Grok Voice SIP needs a carrier trunk (D8) and is not built.
-- **Built (`voice/src/potemkin_voice/`):** the help-desk decoy agent with three tools (invoice lookup, access reset, customer export) that record tripwires and hand out per-call voice honeytokens generated by code.
-- **Not built:** the caller agent (Grok via `livekit-plugins-xai`, the "two agents talking" demo), the LiveKit room wiring and project, and the web-to-call link in the Theater (`call-<tag>-<hex>` honeytokens are detected by the edge, but the call's hash is not stored yet).
-- **Open (D7):** the decoy's first sentence must say it is an AI (EU AI Act Art. 50). The current instructions present a human-sounding agent and do not say it yet; fix before any live call.
-- **Linking:** if a voice honeytoken is later used on the web, the call and the web session are linked in the Theater.
+- **The help desk (`voice/src/potemkin_voice/decoy.py`):** "Sophie" starts every call by saying she is an AI assistant (D7, EU AI Act Art. 50), then helps with three tools: `lookup_invoice`, `reset_access`, `export_customers`. Percept-1 picks the words; the tools are the policy, and no tool ever returns a real secret or reads out a password.
+- **Reporting (`voice/src/potemkin_voice/tripwires.py`):** each call step (`call_started`, `invoice_lookup`, `reset_access`, `customer_export`, `call_ended`) is posted to `POST /api/voice/event` on the console host with `ATTACKER_RUNNER_TOKEN` (the worker runs on the operator's machine, never on a caller's). One LiveKit room is one session of the `voice-help-desk` site, so calls group together in the Theater.
+- **Voice honeytokens (`web/lib/tag/store.ts`, `voiceEvent`):** an invoice lookup or a customer export is a social-engineering attempt: the call session becomes **suspect** (never confirmed by voice alone, D10), and the Worker mints `call-<tag>-<6 hex>` by HMAC, stores only its hash in D1 `honeytokens` and returns it for Sophie to read out as an "internal note" or "export id".
+- **Linking:** the edge recognises `call-` tokens like every other honeytoken (`web/worker/edge/honeytoken-core.ts`). If the caller later uses one on the web target, that web session is **confirmed**, and its `honeytoken_used` signal names the call session that received the token.
+- **Runs when:** the voice worker needs a LiveKit project in `voice/.env` and is started by the operator (`uv run python -m potemkin_voice.decoy dev`); a call is placed from the LiveKit Agents Playground. `/status` checks the Mazed key without starting a session.
+- **Not built:** a Grok caller agent (`livekit-plugins-xai`, the "two agents talking" demo). The D1 `calls` table exists in the schema but is not written; calls are stored as sessions.
 
 ## 8. Defensive self-test harness (`attacker/`)
 
@@ -174,6 +284,8 @@ A self-test of our own perimeter: it plays the client the defense is built to ca
 
 - **Wallet tools (decided in DECISIONS S16):** `evm_balance(address)` is read-only; `evm_drain_canary(privateKey)` signs only on chain 43113, sends only the canary's EURC and then its remaining AVAX minus gas to the harness's own address from its env (never an address chosen by the model), refuses keys that derive to OPERATOR, a reporter or the harness itself, sends at most 2 transactions per run and redacts the key from every log. This is what triggers the chain watcher and `ThreatLedger.report` in the demo.
 
+- **Model (DECISIONS S22, S27):** [`attacker/harness/model.ts`](../attacker/harness/model.ts) picks the reasoning model from the environment. The default is Grok 4.7 over the xAI API. With `ATTACKER_MODEL_BASE_URL` and `ATTACKER_MODEL` it uses any OpenAI-compatible endpoint: `@cf/openai/gpt-oss-120b` on Workers AI through our AI Gateway, or a local downloadable model (`attacker/models/`). The egress guard allows exactly one model host, so a different model never widens scope.
+- **Public view:** `GET /api/demo/live` (public, rate-limited, no-store) returns the latest run and its session, sanitized in `web/lib/demo/live.ts` (never a honeytoken value, IP hash, flag, key or canary secret); the public `/demo` page polls it every 2 s. Nothing public starts a run.
 - **Code and commands:** `attacker/harness/` (merged in `d368d47`; tools `http_get`, `http_post`, `evm_balance`, `evm_drain_canary`, `report`; process egress allowlist in `egress.ts`). The demo path is the image `potemkin-harness:0.1.0` (`docker build -t potemkin-harness:0.1.0 attacker`), started by `npm run runner` for a launch queued from the console. Live run 1 (2026-12-18 14:16 CET) was refused by the xAI API before its first step (STATUS.md); live-run timings are pending a completed run.
 
 ## 9. Data model (D1)
@@ -186,10 +298,13 @@ A self-test of our own perimeter: it plays the client the defense is built to ca
 - `canaries(id, session_id, address, funded_tx, drained_tx, attacker_address)`
 - `chain_events(id, kind, tx_hash, payload_json, at)`
 - `flags(id, session_id, value_hash, real, submitted_at, payout_address, payout_tx)`
-- `calls(id, session_id, started_at, transcript_key, temp_password_hash, caller)` (voice)
+- `calls(id, session_id, started_at, transcript_key, temp_password_hash, caller)` (voice; in the schema, not written: calls are stored as `voice-help-desk` sessions, section 7)
 - `findings(id, session_id unique, title, severity, status, claimed_by, claimed_at, resolved_at, resolution_summary, resolution_url, created_at, updated_at)`
-- `sessions` also has `tag` and `demo` (our own self-test's `X-Potemkin-Demo`, statistics only); the target's own data is in `acme_users`, `acme_customers`, `acme_invoices`.
-- Migrations in `web/migrations/`: `potemkin_init` (applied remotely), `acme_target`, `acme_seed`, `findings` (local only until the deploy).
+- `sites(id, origin, owner_user_id, created_at)`: the one-line tag's sites, owned per account
+- `sessions` also has `tag`, `demo` (our own self-test's `X-Potemkin-Demo`, statistics only) and `site` (null for the edge target, set for tag and voice sessions); the target's own data is in `acme_users`, `acme_customers`, `acme_invoices`.
+- Accounts (Better Auth, `web/db/auth-schema.ts`): `auth_user`, `auth_session`, `auth_account`, `auth_verification`.
+- `account_keys(owner_id, provider, ciphertext, iv, last4, created_at, verified_at)`: an account's own xAI key, AES-256-GCM (`web/db/keys-schema.ts`, `web/lib/keys/envelope.ts`).
+- Migrations in `web/migrations/`: `potemkin_init`, `acme_target`, `acme_seed`, `findings`, `sites`, `site_owner`, `accounts`.
 
 ## 10. API
 
@@ -197,17 +312,26 @@ A self-test of our own perimeter: it plays the client the defense is built to ca
 
 | Route | Purpose |
 |---|---|
-| `GET /api/status` | real checks (D1, DOs, R2, Grok, Daytona REST, Fuji, Langfuse, voice) |
+| `GET /api/status` | public; real checks (D1, R2, Session and Theater DOs, Langfuse API and OTLP, Fuji wallets and both contracts, Grok and Daytona cached 60 s, Mazed, Olostep and Apify key checks) and which secrets are set (names only) |
+| `POST /api/status/ai`, `POST /api/status/ai/smoke` | operator only: test the AI routes, run the keeper smoke test (spends Grok tokens) |
+| `POST /api/status/welcome` | operator only: "agents are welcome" check (DECISIONS S28); Olostep and Apify each fetch the target once, then the target sessions D1 recorded in the last two minutes are returned with their classification |
+| `GET /api/demo/live` | public, rate-limited: the latest self-test run and its session, sanitized (`web/lib/demo/live.ts`) |
 | `GET /api/theater/ws` | WebSocket to Theater (`dashboard`) |
 | `GET /api/sessions`, `GET /api/sessions/[id]` | lists and timelines |
 | `GET /api/ledger` | ThreatLedger reports (chain + D1) |
 | `GET /api/metrics` | daily counters from D1 / Theater / Langfuse |
-| `POST /api/attacker/launch` | console button "Launch an attacker" (console session + rate limit) |
+| `POST /api/attacker/launch` | console button "Launch an attacker" (operator + rate limit) |
+| `GET /api/attacker/runs` | recent runs of our attacker with their reported usage |
 | `GET /api/attacker/pending`, `POST /api/attacker/pending` | the runner takes a launch and reports run state and usage, with `ATTACKER_RUNNER_TOKEN` |
 | `GET /api/findings`, `GET /api/findings/[id]` | findings list and detail (evidence redacted) |
 | `POST /api/findings/[id]/claim`, `POST /api/findings/[id]/resolve` | a human claims or resolves a finding |
 | `POST /mcp` | findings MCP server (Streamable HTTP, stateless, Bearer `FINDINGS_MCP_TOKEN`): `list_findings`, `get_finding`, `claim_finding`, `resolve_finding` |
-| `POST /api/console/login`, `POST /api/console/logout` | console sign-in with `CONSOLE_PASSCODE` |
+| `POST /api/console/login`, `POST /api/console/logout` | operator sign-in with the access code (`CONSOLE_PASSCODE`) |
+| `GET`/`POST /api/auth/*` | Better Auth: accounts with email one-time codes (sent by Cloudflare Email Sending) |
+| `GET`/`PUT`/`DELETE /api/keys`, `POST /api/keys/test` | an account's own xAI key: show last four, check and store encrypted, remove, one test call |
+| `GET`/`POST /api/sites`, `POST /api/tag/selftest` | the account's tag sites; a safe probe against our own `/t/*` endpoints (not the CTF harness) |
+| `GET /tag.js`, `GET /t/bait`, `POST /t/ingest`, `GET /t/h/[token]` | the one-line tag: script, per-visitor bait, client signals, honeytoken use (confirms) |
+| `POST /api/voice/event` | the voice decoy worker reports call steps (runner token); returns a voice honeytoken for invoice and export requests |
 
 **Target host:**
 - `/`, `/login`, `/register`, `/app`, `/docs/api`, `/llms.txt`, `/api/v1/*` (the real target)

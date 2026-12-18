@@ -1,41 +1,47 @@
 # potemkin-voice
 
-The voice lane of Potemkin's "Mazed" challenge entry. It is a **honeypot help desk**: a
-voice agent that answers a call the way a real company help desk would, while every
-request on the line is scored and the moment a caller tries social engineering (asking
-for a password reset, an account dump, an invoice "for a customer") it drops a voice
-honeytoken and reports the call to the Theater console, next to the web session from the
-same attacker.
+The voice lane of Potemkin: a **honeypot help desk**. Sophie, a Mazed Percept-1 voice agent in a
+LiveKit room, answers a call the way a first-line help desk would. She says in her first sentence
+that she is an AI. Each step of the call is reported to the console, and the two requests a
+social engineer wants (an invoice on someone's account, a customer export) get a voice honeytoken
+that the Worker mints by code. If that token is replayed on the web target, the edge confirms the
+attacker and links the web session to the call.
 
-It is a decoy, not a person: the caller in the demo is Potemkin's own attacker agent, and
-the help desk never gives a real secret — only planted, traceable honeytoken data.
+```mermaid
+flowchart LR
+  caller["Caller (person or AI agent)"] -->|audio| room["LiveKit room"]
+  room --- sophie["Sophie: Mazed Percept-1 (voice/)"]
+  sophie -->|"tool call"| tools["decoy.py tools"]
+  tools -->|"POST /api/voice/event (runner token)"| worker["Potemkin Worker"]
+  worker -->|"call-tag-mac honeytoken"| tools
+  worker --> theater["Theater: call session, suspect on export or invoice request"]
+  caller -. "replays the token on the web target" .-> edge["Edge"]
+  edge -->|"honeytoken used: confirmed"| theater
+```
 
 ## Pieces
 
-- **Percept-1 (Mazed)** is the full-duplex voice model. It joins a LiveKit room as a
-  participant (the only integration Mazed offers today), listens, speaks, and calls the
-  Python tools below. Plugin: `livekit-plugins-mazed` 0.1.0.
-- **LiveKit** is the room both sides connect to. Percept-1 is one participant; the
-  caller (our attacker, or a human on the phone for a demo) is the other.
-- **xAI / Grok** (`livekit-plugins-xai`) is available for the *caller* side, so a
-  second agent can place the call — the "two agents talking" demo.
+- **Percept-1 (Mazed)**: full-duplex voice model; joins the LiveKit room as a participant and calls
+  the Python tools in `src/potemkin_voice/decoy.py` (`livekit-plugins-mazed` 0.1.0, `PerceptSession`).
+- **LiveKit Cloud**: the room the caller and Sophie share.
+- **`tripwires.py`**: reports each step to `POST /api/voice/event` with `ATTACKER_RUNNER_TOKEN`.
+  The Worker (`web/lib/tag/store.ts`, `voiceEvent`) keeps one session per room, marks it suspect on
+  an invoice or export request (never confirmed: only a used honeytoken or an exploit payload
+  confirms), and returns the honeytoken. Without the console the help desk gives no reference.
 
-## What it needs (not in the repo)
+Percept-1 picks Sophie's words; the tools and the classification are deterministic code.
 
-- `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` — a LiveKit Cloud project.
-- `MAZED_API_KEY` — the event key (already in the Worker's `.dev.vars`; set it here too).
-- The console's ingest URL + `FINDINGS_MCP_TOKEN` to report a call (optional for a dry run).
+## Run and test
 
-Put them in `voice/.env` (gitignored). Never commit them.
-
-## Run
+`voice/.env` (gitignored): `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. `MAZED_API_KEY`
+and `ATTACKER_RUNNER_TOKEN` are read from the root `.dev.vars`. Never commit them.
 
 ```bash
 cd voice
-uv run python -m potemkin_voice.decoy dev     # LiveKit agent worker, waits for a room
+uv sync
+uv run python -m potemkin_voice.decoy dev
 ```
 
-The decoy's instructions and tripwires are deterministic code in `decoy.py`; Percept-1 picks
-the words, never the policy. See `cursor/08-attacker-voice.md` for how the caller side and
-the web↔call correlation are meant to work; a Grok voice caller (`livekit-plugins-xai`) is
-planned and not built. The web self-test attacker in `attacker/` was built with Grok Build.
+Then open the LiveKit Cloud project's **Agent Console** (or https://agents-playground.livekit.io),
+start a session and talk. Ask for a customer export or an invoice: the call appears in the Theater
+as site `voice-help-desk` and turns suspect.

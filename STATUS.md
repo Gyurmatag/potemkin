@@ -40,8 +40,8 @@ Live-run timings, sandbox id, Fuji transaction hashes (funding, drain, report), 
 ## Known issues
 
 - The self-test harness run on xAI/Grok was refused (run 1 above). Mitigated: the harness is model-pluggable (S22) and proven locally with a downloadable model (`attacker/models/`). A live run against the deployed target still needs Gyuri's go; the default model stays Grok 4.7.
-- Voice decoy does not yet say it is an AI in its first sentence (DECISIONS D7); must be fixed before any live call. `voice/.env` does not exist, so voice is not in this build.
-- Locally the ledger read (`/api/ledger`) gives up on the Fuji RPC (local workerd network, DECISIONS S7); not seen on the deployed Worker.
+- Voice decoy: live since 16:43. Sophie (Mazed Percept-1) says she is an AI first, runs on the operator's Mac against LiveKit Cloud, and reports calls to `POST /api/voice/event`; the first real call reached the production Theater (site `voice-help-desk`).
+- Ledger and canary watcher: the official Fuji RPC rate-limited `eth_getLogs` (Cloudflare 1015) and stalled `/api/ledger` in production. Fixed at 16:40: reads go through publicnode with the official RPC as fallback; the first scan starts at the ThreatLedger deploy block.
 
 Resolved since 13:45: `/api/metrics` counts village time only when a village was assigned (test in `web/tests/console-metrics.test.ts`); `decoy/src` is typechecked (`b61de58`).
 
