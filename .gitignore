@@ -34,3 +34,7 @@ attacker/runs/
 # voice (Python, uv)
 voice/.venv/
 __pycache__/
+voice/.env
+
+# local hand-over for Grok Build, not part of history
+HANDOVER.md
