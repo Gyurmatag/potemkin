@@ -76,6 +76,8 @@ Checked with `eth_getCode` against the public RPC `https://api.avax-test.network
 | ThreatLedger | [`0x9bDD9d5B5878A140ecA6BC6717E0C3a1f961718E`](https://testnet.snowtrace.io/address/0x9bDD9d5B5878A140ecA6BC6717E0C3a1f961718E) | 5,128 bytes |
 | BountyVault | [`0x80e5aad2D78827DA24c99a6529bDC03e30ab2141`](https://testnet.snowtrace.io/address/0x80e5aad2D78827DA24c99a6529bDC03e30ab2141) | 4,735 bytes |
 
+Read-only calls at 13:23:27 CET (block 62,879,576): `reporterName` is "Potemkin (demo)" for OPERATOR `0x601f…F98` and "Partner company (demo)" for REPORTER_2 `0x5e9D…1203`, both hold `REPORTER_ROLE`, and `BountyVault.balance()` is 3 EURC.
+
 EURC on Fuji: `0x5E44db7996c682E92a960b65AC713a54AD815c6B`. The deploy transactions are in [`contracts/broadcast/Deploy.s.sol/43113/run-latest.json`](contracts/broadcast/Deploy.s.sol/43113/run-latest.json); wallets and reporters are in [docs/WALLETS.md](docs/WALLETS.md).
 
 ## How it works

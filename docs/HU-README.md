@@ -24,7 +24,7 @@ A részletes, ellenőrizhető lista (fájlok, parancsok, számok) az angol READM
 - **D1:** élesben csak a `potemkin_init` migráció fut; az `acme_target`, `acme_seed` és `findings` csak helyi.
 - **CTF:** a szervezők és a SpaceXSI jóváhagyták a nyílt CTF-et ([docs/SPIKES.md](SPIKES.md)), de nincs megnyitva (`CTF_OPEN=false`).
 - **Az öntesztelő harness** élesben még nem futott.
-- **Lánc:** mindkét szerződés kint van a Fujin (`eth_getCode` 13:10:50-kor: ThreatLedger 5128 bájt, BountyVault 4735 bájt). Potemkin `report` vagy canary-feltöltő tranzakció még nem ment ki; a Snowtrace forrás-verifikáció nincs kész.
+- **Lánc:** mindkét szerződés kint van a Fujin (`eth_getCode` 13:10:50-kor: ThreatLedger 5128 bájt, BountyVault 4735 bájt; 13:23:27-kor mindkét riportoló regisztrálva a nevével, a vaultban 3 EURC). Potemkin `report` vagy canary-feltöltő tranzakció még nem ment ki; a Snowtrace forrás-verifikáció nincs kész.
 - **Falu-gondnok és Daytona a Workerből:** deployolt Workerből még nem futott; a Daytona-mérések egy Node-os futásból valók, ugyanazzal a kóddal.
 - **Hang:** a `voice/` a Percept-1 help desk csali váza; a hívó oldal és a LiveKit szoba nincs kész. A D7 szerint a csalinak az első mondatában meg kell mondania, hogy AI; a mostani instrukciók ezt még nem mondják.
 - **Nincs megépítve:** az x402 tarpit (stretch).

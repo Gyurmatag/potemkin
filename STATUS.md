@@ -6,7 +6,7 @@ The main agent keeps this file current. Gyuri reads it first. Last update: 2026-
 
 - Console: https://potemkin.shiwa.io. Deployed 2026-12-18 ~11:45, version `3eb97fba` (the skeleton). **Today's build is not deployed.** Checked with curl at 13:10 CET: 200, the skeleton home page ("A decoy village for AI attackers", "Live room").
 - Target (CTF): https://potemkin-ctf.shiwa.io. 200, "Coming soon", `/ctf` = "CTF rules (draft)", `CTF_OPEN=false`. The organisers and SpaceXSI approved an open CTF (`docs/SPIKES.md`); opening it is still Gyuri's call.
-- Fuji: ThreatLedger `0x9bDD…718E` (5,128 bytes of code) and BountyVault `0x80e5…2141` (4,735 bytes), `eth_getCode` at 13:10:50 CET. No Potemkin `report` or canary transaction yet.
+- Fuji: ThreatLedger `0x9bDD…718E` (5,128 bytes of code) and BountyVault `0x80e5…2141` (4,735 bytes), `eth_getCode` at 13:10:50 CET. At 13:23:27 both reporters were registered ("Potemkin (demo)", "Partner company (demo)") and the vault held 3 EURC. No Potemkin `report` or canary transaction yet.
 - GitHub: https://github.com/Gyurmatag/potemkin (public).
 
 ## Checks (2026-12-18 13:10 CET, checkout of `c3316a3`)
