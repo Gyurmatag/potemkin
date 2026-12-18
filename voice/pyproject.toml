@@ -1,0 +1,22 @@
+[project]
+name = "potemkin-voice"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "Gyorgy Varga", email = "gyorgy.varga@shiwaforce.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "livekit-agents[xai]==1.9.5",
+    "livekit-plugins-mazed",
+]
+
+[project.scripts]
+potemkin-voice = "potemkin_voice:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+livekit-plugins-mazed = { url = "https://percept.mazed.ai/downloads/livekit_plugins_mazed-0.1.0-py3-none-any.whl" }
