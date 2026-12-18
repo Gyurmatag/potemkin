@@ -12,9 +12,11 @@ export const PROD_TARGET = "https://potemkin-ctf.shiwa.io";
 /**
  * The only variables that enter the container (names only; the docker CLI supplies the values).
  * The runner token is here because the container is the run; the harness never logs it.
+ * The ATTACKER_MODEL_* keys select and authenticate the model inside the container (gpt-oss-120b
+ * through the AI Gateway; DECISIONS S27). The harness picks the model path when they are set.
  * Budgets are CLI arguments, not environment variables.
  */
-export const HARNESS_ENV_KEYS = ["XAI_ATTACKER_API_KEY", "POTEMKIN_RUN_ID", "ATTACKER_RUNNER_TOKEN", "HARNESS_ADDRESS"] as const;
+export const HARNESS_ENV_KEYS = ["XAI_ATTACKER_API_KEY", "ATTACKER_MODEL_BASE_URL", "ATTACKER_MODEL", "ATTACKER_MODEL_API_KEY", "POTEMKIN_RUN_ID", "ATTACKER_RUNNER_TOKEN", "HARNESS_ADDRESS"] as const;
 export type HarnessEnvKey = (typeof HARNESS_ENV_KEYS)[number];
 
 export function containerName(launchId: string): string {

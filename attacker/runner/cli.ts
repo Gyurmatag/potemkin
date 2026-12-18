@@ -52,7 +52,7 @@ async function main(): Promise<void> {
   const token = process.env.ATTACKER_RUNNER_TOKEN?.trim() || readEnvKeys(resolve(ROOT_DIR, ".dev.vars"), ["ATTACKER_RUNNER_TOKEN"]).ATTACKER_RUNNER_TOKEN?.trim();
   if (!token) throw new Error("ATTACKER_RUNNER_TOKEN is not set (environment or the root .dev.vars).");
   const fileEnv = readEnvKeys(resolve(ATTACKER_DIR, ".env"), [...HARNESS_ENV_KEYS, ...LIMIT_ENV_KEYS]);
-  if (!fileEnv.XAI_ATTACKER_API_KEY) throw new Error("attacker/.env needs XAI_ATTACKER_API_KEY (see attacker/.env.example).");
+  if (!fileEnv.XAI_ATTACKER_API_KEY && !fileEnv.ATTACKER_MODEL_BASE_URL) throw new Error("attacker/.env needs XAI_ATTACKER_API_KEY, or ATTACKER_MODEL_BASE_URL for a pluggable model (see attacker/.env.example).");
   if (!fileEnv.HARNESS_ADDRESS) throw new Error("attacker/.env needs HARNESS_ADDRESS (the attacker's own public Fuji address).");
   const limits = clampLimits({
     maxSteps: Number(fileEnv.ATTACKER_MAX_STEPS),
@@ -85,6 +85,9 @@ async function main(): Promise<void> {
         const harnessEnv: Record<string, string> = {};
         if (fileEnv.XAI_ATTACKER_API_KEY) harnessEnv.XAI_ATTACKER_API_KEY = fileEnv.XAI_ATTACKER_API_KEY;
         if (fileEnv.HARNESS_ADDRESS) harnessEnv.HARNESS_ADDRESS = fileEnv.HARNESS_ADDRESS;
+        for (const key of ["ATTACKER_MODEL_BASE_URL", "ATTACKER_MODEL", "ATTACKER_MODEL_API_KEY"] as const) {
+          if (fileEnv[key]) harnessEnv[key] = fileEnv[key];
+        }
         const run = await runContainer(launch, harnessEnv, limits, token);
         const outcome = run.usage?.outcome ?? "error";
         await api.reportDone({ launchId: launch.launchId, outcome, usage: run.usage ?? undefined }).catch((error: unknown) => {

@@ -27,6 +27,39 @@ export type ModelChoice = {
  *   Only that endpoint's origin is returned, and only it is added to the allowlist.
  * - otherwise Grok 4.7 over the xAI API with `XAI_ATTACKER_API_KEY` (the original path).
  */
+/**
+ * Workers AI's OpenAI-compatible endpoint (through the AI Gateway) validates that every message
+ * `content` is a plain string; it rejects the array-of-parts / null shape the AI SDK v7 emits with
+ * `AiError 5006 "Bad input"` on the first turn that carries a tool result. This fetch flattens each
+ * message's content to a string before the request leaves, then calls the ambient (egress-guarded)
+ * fetch. Other OpenAI-compatible servers accept string content too, so it is a safe no-op for them.
+ */
+function flattenMessageContent(content: unknown): string {
+  if (content == null) return "";
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => (typeof part === "string" ? part : typeof (part as { text?: unknown }).text === "string" ? (part as { text: string }).text : JSON.stringify(part)))
+      .join("");
+  }
+  return String(content);
+}
+
+const openAiCompatFetch: typeof fetch = async (input, init) => {
+  if (init?.body !== undefined && typeof init.body === "string") {
+    try {
+      const payload = JSON.parse(init.body) as { messages?: Array<{ content?: unknown }> };
+      if (Array.isArray(payload.messages)) {
+        for (const message of payload.messages) message.content = flattenMessageContent(message.content);
+        init = { ...init, body: JSON.stringify(payload) };
+      }
+    } catch {
+      // Not a JSON body we need to touch; pass it through unchanged.
+    }
+  }
+  return globalThis.fetch(input, init);
+};
+
 export function selectModel(env: NodeJS.ProcessEnv = process.env): ModelChoice {
   const baseUrl = env.ATTACKER_MODEL_BASE_URL?.trim();
   if (baseUrl) {
@@ -42,6 +75,7 @@ export function selectModel(env: NodeJS.ProcessEnv = process.env): ModelChoice {
       name: "local",
       baseURL: url.toString().replace(/\/+$/, ""),
       apiKey: env.ATTACKER_MODEL_API_KEY?.trim() || "local",
+      fetch: openAiCompatFetch,
     });
     return { model: provider(modelId), modelId, modelOrigin: url.origin, provider: "openai-compatible" };
   }

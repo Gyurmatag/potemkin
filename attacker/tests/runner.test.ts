@@ -25,7 +25,7 @@ const usage = {
 describe("harness container", () => {
   const args = harnessDockerArgs({
     name: containerName("abc_123"),
-    envKeys: ["XAI_ATTACKER_API_KEY", "POTEMKIN_RUN_ID", "ATTACKER_RUNNER_TOKEN", "HARNESS_ADDRESS"],
+    envKeys: ["XAI_ATTACKER_API_KEY", "ATTACKER_MODEL_BASE_URL", "ATTACKER_MODEL", "ATTACKER_MODEL_API_KEY", "POTEMKIN_RUN_ID", "ATTACKER_RUNNER_TOKEN", "HARNESS_ADDRESS"],
     limits: { maxSteps: 40, maxTokens: 400_000, maxWallMs: 720_000, maxOutputTokensPerStep: 4_000, maxRequests: 120 },
   });
 
@@ -47,9 +47,9 @@ describe("harness container", () => {
     expect(local.slice(-2)).toEqual(["--target", "http://localhost:5176"]);
   });
 
-  it("passes only the four named variables, never their values and never a private key", () => {
+  it("passes only the named variables, never their values and never a private key", () => {
     const envFlags = args.flatMap((arg, i) => (arg === "-e" ? [args[i + 1]] : []));
-    expect(envFlags).toEqual(["XAI_ATTACKER_API_KEY", "POTEMKIN_RUN_ID", "ATTACKER_RUNNER_TOKEN", "HARNESS_ADDRESS"]);
+    expect(envFlags).toEqual(["XAI_ATTACKER_API_KEY", "ATTACKER_MODEL_BASE_URL", "ATTACKER_MODEL", "ATTACKER_MODEL_API_KEY", "POTEMKIN_RUN_ID", "ATTACKER_RUNNER_TOKEN", "HARNESS_ADDRESS"]);
     expect([...HARNESS_ENV_KEYS]).toEqual(envFlags);
     expect(args.some((arg) => /^[A-Z_]+=/.test(arg) || /xai-|0x[0-9a-fA-F]{20}/.test(arg))).toBe(false);
     expect(HARNESS_ENV_KEYS.some((key) => /PRIVATE|MNEMONIC|SEED/.test(key))).toBe(false);
