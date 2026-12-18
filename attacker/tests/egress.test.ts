@@ -13,7 +13,7 @@ describe("egress allowlist", () => {
   it("is exactly the target, the xAI API and the Fuji RPC", () => {
     expect([...PROD].sort()).toEqual([FUJI_ORIGIN, XAI_ORIGIN, PROD_TARGET_ORIGIN].sort());
     expect(XAI_ORIGIN).toBe("https://api.grok.com");
-    expect(FUJI_ORIGIN).toBe("https://api.avax-test.network");
+    expect(FUJI_ORIGIN).toBe("https://avalanche-fuji-c-chain-rpc.publicnode.com");
     expect(egressFor("http://localhost:5176")).toContain("http://localhost:5176");
   });
 

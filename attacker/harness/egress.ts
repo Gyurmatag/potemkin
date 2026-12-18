@@ -13,7 +13,10 @@ import tls from "node:tls";
  * https://docs.x.ai/docs/api-reference · https://build.avax.network/docs/quick-start/networks/fuji-testnet (read 2026-12-18)
  */
 export const XAI_BASE_URL = "https://api.grok.com/v1";
-export const FUJI_RPC_URL = "https://api.avax-test.network/ext/bc/C/rpc";
+// publicnode, not the official api.avax-test.network: the official answers eth_getLogs with a
+// Cloudflare 1015 rate-limit, which stalls getLogs-based drain confirmation (DECISIONS S27; the
+// Worker side made the same switch).
+export const FUJI_RPC_URL = "https://avalanche-fuji-c-chain-rpc.publicnode.com";
 export const XAI_ORIGIN = new URL(XAI_BASE_URL).origin;
 export const FUJI_ORIGIN = new URL(FUJI_RPC_URL).origin;
 
