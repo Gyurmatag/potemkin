@@ -43,7 +43,7 @@ export function SelfTestPanel({ run, targetHost, sessions }: { run: RunState; ta
 
       <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-line pt-2 text-[0.75rem]">
         <dt className="text-muted-foreground">Model</dt>
-        <dd className="min-w-0 text-ink-2">Grok 4.7 (xAI) by default; pluggable to a local, downloadable model (offline-proven).</dd>
+        <dd className="min-w-0 text-ink-2">gpt-oss-120b on Workers AI, through our AI Gateway.</dd>
         <dt className="text-muted-foreground">Run</dt>
         <dd className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <RunStateTag state={state} />
