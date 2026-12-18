@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 /** The console's screens. Kept here; lib/site.ts `navigation` predates them. */
 const consoleNavigation = [
   { href: "/", label: "Theater", match: (path: string) => path === "/" || path.startsWith("/sessions") },
+  { href: "/findings", label: "Findings", match: (path: string) => path.startsWith("/findings") },
   { href: "/ledger", label: "Ledger", match: (path: string) => path.startsWith("/ledger") },
   { href: "/status", label: "Status", match: (path: string) => path.startsWith("/status") },
 ] as const;
