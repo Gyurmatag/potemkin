@@ -27,7 +27,7 @@ export type SessionKeyInput = {
 };
 
 export type SessionKey = {
-  /** HMAC of the session key: the Session DO name and the rate-limit key. */
+  /** HMAC of the session key (32 hex): the Session DO name, the session id and the rate-limit key. */
   keyHash: string;
   kind: "cookie" | "fingerprint";
   /** Salted (daily) hash of the full IP; stored instead of the IP. */
@@ -79,8 +79,13 @@ export async function fingerprint(
   return toBase64Url(await hmacBytes(salt, `fp:${material}`));
 }
 
+/**
+ * 128 bits of HMAC(SESSION_SALT_SECRET, key) as 32 hex characters. It is the Session DO name AND the
+ * session id (D1 `sessions.id` = `key_hash`), so any module reaches a session with
+ * `exports.Session.getByName(sessionId)` without a lookup (the village proxy and keeper do).
+ */
 export async function keyHashOf(saltSecret: string, kind: SessionKey["kind"], value: string): Promise<string> {
-  return hmacHex(saltSecret, `potemkin:session-key:v1:${kind}:${value}`);
+  return (await hmacHex(saltSecret, `potemkin:session-key:v1:${kind}:${value}`)).slice(0, 32);
 }
 
 export async function resolveSessionKey(input: SessionKeyInput, saltSecret: string, at: number): Promise<SessionKey> {

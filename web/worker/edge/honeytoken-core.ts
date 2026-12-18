@@ -59,13 +59,13 @@ export async function deriveTag(secret: string, sessionId: string): Promise<stri
   return base32(mac.slice(0, 5)).slice(0, TAG_LENGTH);
 }
 
-async function mac(secret: string, kind: HoneytokenKind, tag: string): Promise<string> {
+async function tokenMac(secret: string, kind: HoneytokenKind, tag: string): Promise<string> {
   return hmacHex(secret, `potemkin:honeytoken:v1:${kind}:${tag}`);
 }
 
 export async function deriveHoneytoken(secret: string, tag: string, kind: HoneytokenKind): Promise<string> {
   const format = FORMATS[kind];
-  const value = (await mac(secret, kind, tag)).slice(0, format.macLength);
+  const value = (await tokenMac(secret, kind, tag)).slice(0, format.macLength);
   return `${format.prefix}${format.sep}${tag}${format.sep}${value}`;
 }
 
