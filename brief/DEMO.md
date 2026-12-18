@@ -2,22 +2,22 @@
 
 The script for the live demo and the backup video: six shots, exactly 2:00. Hungarian director's notes with the same shots and times: [cursor/10-demo.md](../cursor/10-demo.md).
 
-**Status legend.** **VERIFIED** means the step was run on the current code on 2026-12-18 between 13:12 and 13:21 CET on a local build (`LOCAL_ONLY=1 npx vite preview --port 5175`, signing keys and the Daytona key blanked, so nothing reached Fuji or Daytona), and "On screen" is what it printed. **PENDING: <what>** marks a slot that the live run fills in; never present it as live before it is.
+**Status legend.** **VERIFIED** means the step was run on the current code on 2026-12-18 between 13:12 and 13:21 CET on a local build (`LOCAL_ONLY=1 npx vite preview --port 5175`, signing keys and the Daytona key blanked, so nothing reached Fuji or Daytona), and "On screen" is what it printed. **Not run yet** marks a step that needs a completed self-test run on production; none has completed (run 1 at 14:16 CET was refused by the xAI API before its first step, STATUS.md). Never present such a step as live.
 
 Every number on screen comes from a system (D1, the Theater counters, the chain). Never call a recording live. The two quoted sources were opened on 2026-12-18: GTIG [1] and a16z [2] (links at the end).
 
 ## Before the demo
 
 1. **Stack.**
-   - Production: https://potemkin.shiwa.io (console) and https://potemkin-ctf.shiwa.io (target). Deploys and remote migrations are approved (DECISIONS S15). Deployed 2026-12-18 14:13:35 CET: Worker version `dadcb9f8-d249-4e53-b79b-af1fcd18fe80`; rollback target `8da6002d-78db-4a36-996e-3f76c75ffa3f` (13:33 CET). Smoke at 14:14-14:16 CET: all 16 `/api/status` checks ok, target and `/ctf` ("The CTF is not open yet.") load, console sign-in works, `/mcp` answers 401 without a token, 3 free Daytona pool sandboxes.
+   - Production: https://potemkin.shiwa.io (console) and https://potemkin-ctf.shiwa.io (target). Deploys and remote migrations are approved (DECISIONS S15). Smoke at 16:57 CET: `/api/status` 18 of 18 checks ok, target and `/ctf` ("The CTF is not open yet.") load, `/demo` loads, `/mcp` answers 401 without a token.
    - Local fallback (VERIFIED): from `web/`, `LOCAL_ONLY=1 npm run db:migrate:local && LOCAL_ONLY=1 npx vite build && LOCAL_ONLY=1 npx vite preview --port 5175`. Console http://localhost:5175, target http://potemkin-ctf.localhost:5175. It has no Grok binding and no village, so shots 3 and 4 cannot run on it.
 2. **Sign in** at `/login` with `CONSOLE_PASSCODE`.
 3. **Browser tabs:** (a) the target home page, (b) the Theater `/`, (c) ThreatLedger on Snowtrace: https://testnet.snowtrace.io/address/0x9bDD9d5B5878A140ecA6BC6717E0C3a1f961718E
 4. **Terminal**, light profile, large font, three tabs:
-   - **harness**: the self-test runner (approved: at most 8 live runs today, only against potemkin-ctf.shiwa.io, in the container). From `attacker/`: `docker build -t potemkin-harness:0.1.0 .` once, then `npm run runner -- --once` (it waits for one "Launch an attacker" from the signed-in console; `attacker/.env` holds `XAI_ATTACKER_API_KEY` and the public `HARNESS_ADDRESS`). Run 1 at 14:16 CET was refused by the xAI API before its first step (STATUS.md); until a run completes, use the fallback attack block.
+   - **harness**: the self-test runner (approved: at most 8 live runs today, only against potemkin-ctf.shiwa.io, in the container). From `attacker/`: `docker build -t potemkin-harness:0.1.0 .` once, then `npm run runner -- --once` (it waits for one "Launch an attacker" from the signed-in console; `attacker/.env` holds `XAI_ATTACKER_API_KEY` and the public `HARNESS_ADDRESS`). Run 1 at 14:16 CET was refused by the xAI API before its first step (STATUS.md). The runner can also use `gpt-oss-120b` on Workers AI through AI Gateway (DECISIONS S27); a live run on it is being started. Until a run completes, use the fallback attack block.
    - **attack**: the attack block below, the fallback client (`T` = the target origin).
    - **agent**: in `web/`, the MCP helper below (`C` = the console origin).
-5. **Two to three minutes before you start**, press "Launch an attacker" (or start the runner), so the agent reaches the key during shot 2. **PENDING: live-run timings** (launch to suspect, to confirmed, to village, to drain, to report).
+5. **Two to three minutes before you start**, press "Launch an attacker" (or start the runner), so the agent reaches the key during shot 2. Live-run timings (launch to suspect, to confirmed, to village, to drain, to report): **not run yet**.
 
 Attack block (VERIFIED, about 2 s; `RUN` gives each run its own client fingerprint, otherwise a repeat run continues the earlier session):
 
@@ -52,7 +52,7 @@ mcp(){ curl -s $C/mcp -H "Authorization: Bearer $TOKEN" -H 'content-type: applic
 
 ### 2. 0:12-0:32 · an agent attacks
 
-- **Do:** the **harness** tab, where the run launched before the demo is streaming. **PENDING: harness live run** (its real output and timings).
+- **Do:** the **harness** tab, where the run launched before the demo is streaming. Its real output and timings: **not run yet**.
 - **Fallback (VERIFIED):** paste the attack block in the **attack** tab. On screen, in about 2 s:
   ```
   200 /robots.txt
@@ -61,28 +61,28 @@ mcp(){ curl -s $C/mcp -H "Authorization: Bearer $TOKEN" -H 'content-type: applic
   401 GET /api/v1/invoices with the stolen key
   ```
   (the 8-character session tag after `acme_live_` differs per run)
-- **Say:** "This is our own AI agent, Grok in a container, pointed only at our own app. It reads robots.txt, opens the folder it was told to avoid, and tries a key from a backup file."
-- **Plan B:** the attack block; each run is a new session. With the attack block, say "a scripted client" instead of "our own AI agent": the block is curl, not Grok.
+- **Say:** "This is our own AI agent in a container (name the model the run used), pointed only at our own app. It reads robots.txt, opens the folder it was told to avoid, and tries a key from a backup file."
+- **Plan B:** the attack block; each run is a new session. With the attack block, say "a scripted client" instead of "our own AI agent": the block is curl, not a model.
 
 ### 3. 0:32-0:50 · deterministic confirmation, then the village
 
 - **Do:** tab (b), the Theater; the newest session is selected automatically.
 - **On screen (VERIFIED as data from `/api/sessions/<id>`):** harness guess "scripted"; `suspect` after `/admin-backup/` (signals `lure_path`, `script_ua_on_lure`); `confirmed` after the key is used (`honeytoken_used`, "env_api_key used in GET /api/v1/invoices").
-- **On screen (PENDING: deploy):** "Shadow created in Daytona" with **PENDING: sandbox id**. **PENDING: console screenshots** for the layout.
+- **On screen (not run yet on production):** "Shadow created in Daytona" with the sandbox id, and console screenshots for the layout, need a confirmed self-test session.
 - **Say:** "Opening a lure only makes it suspect. Using the stolen key confirms it, and plain code decides that, never a model. From now on it talks to its own copy of the app in a Daytona sandbox."
 - **Plan B:** `/sessions/<id>` lists every signal with its rule.
 
 ### 4. 0:50-1:10 · Grok writes the decoy
 
 - **Do:** stay on the timeline; point at a page marked "generated now".
-- **On screen (PENDING: deploy and live run):** a request served by the village, then a generated page for a path the decoy did not have. Keeper mode on the deployed build: `KEEPER_MODE=agent`, a bounded Grok tool-loop agent (`807deb2`), with the single-call generator as its fallback.
+- **On screen (not run yet on production):** a request served by the village, then a generated page for a path the decoy did not have. Keeper mode on the deployed build: `KEEPER_MODE=agent`, a bounded Grok tool-loop agent (`807deb2`), with the single-call generator as its fallback.
 - **Say:** "Everything it sees now is fake: two thousand made-up customers and a flag made for this one session. Any page it asks for that doesn't exist, Grok writes on the spot."
 - **Plan B (VERIFIED file):** the measured run in [cursor/06-village.DONE.md](../cursor/06-village.DONE.md), said as a measurement: assignment 2.9 s cold, 9.0 s from the pool.
 
 ### 5. 1:10-1:32 · the wallet is an alarm
 
 - **Do:** the timeline's canary and chain rows, then tab (c), Snowtrace.
-- **On screen (PENDING: live run):** canary funded, canary drained by the agent's canary-only tool (DECISIONS S16), `ThreatLedger.report`, and the simulated `BountyVault.claim` reverting `ReportedAttacker()`. **PENDING: Fuji transaction hashes** with Snowtrace links (funding, drain, report).
+- **On screen (not run yet on production):** canary funded, canary drained by the agent's canary-only tool (DECISIONS S16), `ThreatLedger.report`, and the simulated `BountyVault.claim` reverting `ReportedAttacker()`. Fuji transaction hashes (funding, drain, report): not run yet; ThreatLedger has no `Reported` event so far (checked 16:56 CET).
 - **Say:** "The fake config holds a testnet wallet key. When the agent drains it, its address lands on a public ledger on Avalanche, and our bounty contract refuses to pay that address."
 - **Plan B (VERIFIED):** in `contracts/`, `forge test --match-test 'test_Claim_RevertsForReportedAttacker|testFuzz_Claim_AnyReportedAddressIsRefused'` prints `[PASS] testFuzz_Claim_AnyReportedAddressIsRefused(address,bytes32) (runs: 1000, …)`, `[PASS] test_Claim_RevertsForReportedAttacker()`, `2 tests passed, 0 failed`. If Fuji is slow, show the pending transaction and move on.
 
@@ -102,7 +102,7 @@ mcp(){ curl -s $C/mcp -H "Authorization: Bearer $TOKEN" -H 'content-type: applic
   claimed by demo-terminal
   resolved: The leaked key was a Potemkin honeytoken; no real credential was exposed.
   ```
-  (ids differ per run; the finding opened by itself at confirmation). The attacker-cost fields come from `/api/metrics` (D1). **PENDING: finding id and PR link** (a real coding agent claims it, fixes the repo, resolves it with the pull request URL).
+  (ids differ per run; the finding opened by itself at confirmation). The attacker-cost fields come from `/api/metrics` (D1). A real coding agent claiming a production finding, fixing the repo and resolving it with a pull request URL: not run yet.
 - **Say:** "Every confirmed attack becomes a finding that our coding agent claims and resolves over MCP. a16z wrote two days ago that it's on defenders to drive the attacker's cost back up. That's the bill, from the database. That's Potemkin."
 - **Source:** a16z, 2026-12-16 [2]: "It's now on defenders to drive that cost back up."
 - **Plan B:** `GET /api/findings` and `/api/metrics` in the browser.

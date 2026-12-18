@@ -114,7 +114,7 @@ Every decision links to the official documentation it follows and the date the p
 - **Read:** 2026-12-18
 
 ### D15. Pre-built code
-- The organisers published no rule on pre-built code (S11). Plans, config and testnet wallets were prepared the night before (2026-12-18, 00:00-03:00). The skeleton deploy and spike B are recorded with their own times in `cursor/01-skeleton.DONE.md`, `STATUS.md` and `spikes/b-daytona/RESULT.md`; the git history starts with `df44d78` (S12).
+- The organisers published no rule on pre-built code (S11). Plans, config and testnet wallets were prepared the night before (2026-12-18, 00:00-03:00). The skeleton deploy and spike B are recorded with their own times in `cursor/01-skeleton.DONE.md`, `STATUS.md` and `spikes/b-daytona/RESULT.md`; the git history starts with `df44d78` (S12). That first commit (12:00:44) already holds code, not only plans: besides the vendored `contracts/lib/` (70,763 lines) and `web/package-lock.json` (12,317 lines) it adds 198 files and 18,418 lines, among them both contracts with their tests, the Acme target app with its lures, the Worker skeleton with the Session, Theater and ChainWriter Durable Objects, the Daytona REST client and the console shell; the next 15 commits, up to `fd0c749` at 12:39, add 14,981 more lines outside lockfiles (`git show --numstat`).
 
 ## Base (copied from the Vienna base, `~/Desktop/hackathon-base/docs/DECISIONS.md`)
 

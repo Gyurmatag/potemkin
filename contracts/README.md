@@ -6,6 +6,17 @@ Foundry project for Avalanche Fuji (chain 43113, `evm_version = "cancun"`).
 - `src/BountyVault.sol`: holds the bounty EURC (6 decimals). `claim(to, claimId, amount)` (operator only) reverts `ReportedAttacker()` when `ledger.isReported(to)` and `AlreadyClaimed()` for a second payout to the same address; `fund(amount)` pulls approved EURC from anyone.
 - Both use OpenZeppelin `AccessControlDefaultAdminRules` (one admin, two-step transfer with a 1-day delay).
 
+How the two contracts meet in Potemkin (the off-chain steps are the Worker's Theater and ChainWriter Durable Objects):
+
+```mermaid
+flowchart LR
+    drained["Canary wallet drained"] --> watcher["Theater DO sees the transfer"]
+    watcher --> writer["ChainWriter DO signs report()"]
+    writer --> ledger["ThreatLedger: address listed"]
+    claim["BountyVault.claim(to)"] -.->|"reads isReported(to)"| ledger
+    claim -->|"to is listed"| refused["reverts ReportedAttacker()"]
+```
+
 ## Commands
 
 ```shell
