@@ -1,54 +1,46 @@
 # STATUS
 
-The main agent keeps this file current. Gyuri reads it first. Last update: 2026-12-18 13:45 CET.
+The main agent keeps this file current. Gyuri reads it first. Last update: 2026-12-18 14:30 CET.
 
 ## Live
 
-- Console: https://potemkin.shiwa.io. Deployed 2026-12-18 ~11:45, version `3eb97fba` (the skeleton). **Today's build is not deployed yet** (approved, DECISIONS S15). Checked with curl at 13:10 CET: 200, the skeleton home page ("A decoy village for AI attackers", "Live room").
-- Target (CTF): https://potemkin-ctf.shiwa.io. 200, "Coming soon", `/ctf` = "CTF rules (draft)", `CTF_OPEN=false`. The organisers approved an open CTF (`docs/SPIKES.md`); Gyuri has not (S15).
-- Fuji: ThreatLedger `0x9bDD…718E` (5,128 bytes of code) and BountyVault `0x80e5…2141` (4,735 bytes), `eth_getCode` at 13:10:50 CET. At 13:23:27 both reporters were registered ("Potemkin (demo)", "Partner company (demo)") and the vault held 3 EURC. No Potemkin `report` or canary transaction yet.
-- GitHub: https://github.com/Gyurmatag/potemkin (public).
+- **Worker `vienna-hackathon`:** version `dadcb9f8-d249-4e53-b79b-af1fcd18fe80`, deployed 2026-12-18 14:13:35 CET from `d368d47` (`npm run deploy`, cf CLI). Rollback target: `8da6002d-78db-4a36-996e-3f76c75ffa3f` (13:33:37 CET); the morning skeleton was `3eb97fba` (11:24:56 CET).
+- **D1:** all four migrations (`potemkin_init`, `acme_target`, `acme_seed`, `findings`) are applied remotely (recorded at 13:33:06 CET); `npm run db:migrate:remote` at 14:12 found nothing left to apply.
+- **Console:** https://potemkin.shiwa.io. Smoke at 14:14-14:16 CET: anonymous `/` answers 307 to `/login`; sign-in with `CONSOLE_PASSCODE` answers 200 and `/` renders the Theater; `GET /api/status` answers 200 with all 16 checks ok (D1, R2, Session and Theater DOs, Langfuse API and OTLP, Fuji, OPERATOR AVAX and EURC, canary, REPORTER_2, ThreatLedger, BountyVault, AI Gateway with grok-4.7, Daytona, Mazed) and every secret set; `/status` 200 on the console and `vienna.shiwa.io`.
+- **MCP:** `POST /mcp` answers 401 without a token and with a wrong one.
+- **Target (CTF):** https://potemkin-ctf.shiwa.io serves Acme Invoices (200); `/ctf` says "The CTF is not open yet." `CTF_OPEN=false`; making it public is not approved (DECISIONS S15).
+- **Daytona:** 3 pool sandboxes, all `pool=free`, `started`, `networkBlockAll`, on the current decoy bundle `41a48e15a7b1`; no assigned or leftover shadows.
+- **Fuji:** OPERATOR `0x601f…EF98` holds 0.128 AVAX and 11.2 EURC (`/api/status`, 14:14 CET), enough for 10 canaries at 0.003 AVAX plus 0.2 EURC each. No transaction was sent during the smoke.
+- **Keeper:** `KEEPER_MODE` is `agent` on the deployed build (a bounded Grok tool loop, `807deb2`); the single-call generator stays as the fallback.
+- **GitHub:** https://github.com/Gyurmatag/potemkin (public).
 
-## Checks (2026-12-18 13:36 CET, `36d2ce1`)
+## Checks (2026-12-18 14:10 CET, `d368d47`)
 
 | Check | Result |
 |---|---|
-| `cd web && LOCAL_ONLY=1 npm run check` | exit 0: typecheck clean, lint passed (1 warning, `scripts/deploy.mjs`), 287/287 tests in 22 files, build complete |
-| `cd attacker && npm test` | 6/6 tests in 4 files |
+| `cd web && LOCAL_ONLY=1 npm run check` | exit 0: typecheck clean, lint passed (3 warnings), 345/345 tests in 27 files, build complete |
+| `cd web && npm run secrets:scan` | exit 0, clean |
+| `cd attacker && npm test` | 86/86 tests in 8 files |
 | `cd contracts && forge test` | 44/44 tests in 3 suites |
-| Leak check (cursor/01-skeleton.md) | `clean` at 13:16; `docs/CTF-SOLUTION.md` in no commit |
-| Local end-to-end (13:12-13:21, preview on :5175, signing and Daytona keys blanked) | lure visit → `suspect`, honeytoken use or SQLi payload → `confirmed`, a finding opened by itself, MCP list/claim/get/resolve worked, `/api/metrics` answered from D1 |
 
-## Approved for today (DECISIONS S15, S16, S18)
+Since then, `b61de58` adds `decoy/src` to `npm run typecheck` (clean).
 
-- Deploys and `db:migrate:remote` after a green gate and a clean secret scan; report every version id and keep the previous one.
-- Up to 8 live self-test runs against our own target only, in the container; a refused step stops the run.
-- Fuji testnet transactions through the ChainWriter (canary funding, `ThreatLedger.report`) and the harness's canary-only drain (S16).
-- Timeline: 17:15 submission, 17:35 last deploy and one smoke run, ~17:50 last push and code freeze, 18:00 close.
-- Not approved: making the CTF public, anything on mainnet, any host other than our own.
+## Self-test runs (at most 8 today, DECISIONS S15)
 
-## Work in progress
+| # | Launched | Launch id | Result |
+|---|---|---|---|
+| 1 | 14:16:34 CET, console "Launch an attacker", runner `--once`, image `potemkin-harness:0.1.0` | `YAdUqgBTIuUT73JJ` | Stopped. At 14:16:39 the xAI API answered `permission-denied` to the harness's first model call, before any tool step: 0 steps, 0 HTTP requests to the target, no sandbox assigned, no Fuji transaction, no finding. Per the rules the prompt was not reworded and the run was not repeated; it waits for Gyuri. |
 
-| Task | Owner | State |
-|---|---|---|
-| 08 self-test harness: S16 wallet tools | harness agent | branch not merged yet |
-| 07 console redesign | console agent | branch not merged yet |
-| Village keeper as a bounded tool-loop agent behind a flag | keeper agent | in progress; docs call the keeper a generator until it lands |
-| 10 demo | docs agent + Gyuri | `brief/DEMO.md`: six shots in 2:00; local steps verified, live slots pending |
-| 11 polish + submit | main + Gyuri | README rewritten (sources, diagrams, sponsors, quickstart); submit at 17:15 |
+The harness receiver wallet for the drain is `0x07053C63c2b0f6754FaF4eA16ccEd38E06bB01a0` (public address in `attacker/.env`; its key is in the gitignored `fuji-wallets.dev.vars` and never enters the container).
 
-## Pending slots to fill from the live run
+## Pending slots
 
-Deploy version id; live-run timings; sandbox id; Fuji transaction hashes with Snowtrace links (funding, drain, report); finding id and PR link; console screenshots; keeper mode; sponsor audit results.
+Live-run timings, sandbox id, Fuji transaction hashes (funding, drain, report), finding id and PR link, console screenshots: these need a completed live run. Run 1 produced none of them, so they stay pending.
 
 ## Known issues
 
-- Voice decoy does not yet say it is an AI in its first sentence (DECISIONS D7); must be fixed before any live call.
-- `/api/metrics` `timeInVillageS` counts the time since confirmation even when no village was assigned (seen locally: 466 s with 0 sessions in the village).
+- The self-test harness run is refused by the xAI API (run 1 above). Gyuri decides how to proceed.
+- Voice decoy does not yet say it is an AI in its first sentence (DECISIONS D7); must be fixed before any live call. `voice/.env` does not exist, so voice is not in this build.
 - Locally the ledger read (`/api/ledger`) gives up on the Fuji RPC (local workerd network, DECISIONS S7); not seen on the deployed Worker.
-- `decoy/src` is bundled but never typechecked (the web `tsconfig` only covers `web/`).
 
-## Rehearsals
-
-| # | Time | Result | Fixes |
-|---|---|---|---|
+Resolved since 13:45: `/api/metrics` counts village time only when a village was assigned (test in `web/tests/console-metrics.test.ts`); `decoy/src` is typechecked (`b61de58`).

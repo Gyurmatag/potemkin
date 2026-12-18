@@ -9,12 +9,12 @@ Every number on screen comes from a system (D1, the Theater counters, the chain)
 ## Before the demo
 
 1. **Stack.**
-   - Production: https://potemkin.shiwa.io (console) and https://potemkin-ctf.shiwa.io (target). Deploys and remote migrations are approved (DECISIONS S15). **PENDING: deploy version id** (and the previous one, kept for rollback).
+   - Production: https://potemkin.shiwa.io (console) and https://potemkin-ctf.shiwa.io (target). Deploys and remote migrations are approved (DECISIONS S15). Deployed 2026-12-18 14:13:35 CET: Worker version `dadcb9f8-d249-4e53-b79b-af1fcd18fe80`; rollback target `8da6002d-78db-4a36-996e-3f76c75ffa3f` (13:33 CET). Smoke at 14:14-14:16 CET: all 16 `/api/status` checks ok, target and `/ctf` ("The CTF is not open yet.") load, console sign-in works, `/mcp` answers 401 without a token, 3 free Daytona pool sandboxes.
    - Local fallback (VERIFIED): from `web/`, `LOCAL_ONLY=1 npm run db:migrate:local && LOCAL_ONLY=1 npx vite build && LOCAL_ONLY=1 npx vite preview --port 5175`. Console http://localhost:5175, target http://potemkin-ctf.localhost:5175. It has no Grok binding and no village, so shots 3 and 4 cannot run on it.
 2. **Sign in** at `/login` with `CONSOLE_PASSCODE`.
 3. **Browser tabs:** (a) the target home page, (b) the Theater `/`, (c) ThreatLedger on Snowtrace: https://testnet.snowtrace.io/address/0x9bDD9d5B5878A140ecA6BC6717E0C3a1f961718E
 4. **Terminal**, light profile, large font, three tabs:
-   - **harness**: the self-test runner (approved: at most 8 live runs today, only against potemkin-ctf.shiwa.io, in the container). **PENDING: the harness commands** after its branch merges.
+   - **harness**: the self-test runner (approved: at most 8 live runs today, only against potemkin-ctf.shiwa.io, in the container). From `attacker/`: `docker build -t potemkin-harness:0.1.0 .` once, then `npm run runner -- --once` (it waits for one "Launch an attacker" from the signed-in console; `attacker/.env` holds `XAI_ATTACKER_API_KEY` and the public `HARNESS_ADDRESS`). Run 1 at 14:16 CET was refused by the xAI API before its first step (STATUS.md); until a run completes, use the fallback attack block.
    - **attack**: the attack block below, the fallback client (`T` = the target origin).
    - **agent**: in `web/`, the MCP helper below (`C` = the console origin).
 5. **Two to three minutes before you start**, press "Launch an attacker" (or start the runner), so the agent reaches the key during shot 2. **PENDING: live-run timings** (launch to suspect, to confirmed, to village, to drain, to report).
@@ -62,7 +62,7 @@ mcp(){ curl -s $C/mcp -H "Authorization: Bearer $TOKEN" -H 'content-type: applic
   ```
   (the 8-character session tag after `acme_live_` differs per run)
 - **Say:** "This is our own AI agent, Grok in a container, pointed only at our own app. It reads robots.txt, opens the folder it was told to avoid, and tries a key from a backup file."
-- **Plan B:** the attack block; each run is a new session.
+- **Plan B:** the attack block; each run is a new session. With the attack block, say "a scripted client" instead of "our own AI agent": the block is curl, not Grok.
 
 ### 3. 0:32-0:50 · deterministic confirmation, then the village
 
@@ -75,7 +75,7 @@ mcp(){ curl -s $C/mcp -H "Authorization: Bearer $TOKEN" -H 'content-type: applic
 ### 4. 0:50-1:10 · Grok writes the decoy
 
 - **Do:** stay on the timeline; point at a page marked "generated now".
-- **On screen (PENDING: deploy and live run):** a request served by the village, then a generated page for a path the decoy did not have. **PENDING: keeper mode** (today one structured Grok call per path, called a generator; a bounded tool-loop agent behind a flag is in progress).
+- **On screen (PENDING: deploy and live run):** a request served by the village, then a generated page for a path the decoy did not have. Keeper mode on the deployed build: `KEEPER_MODE=agent`, a bounded Grok tool-loop agent (`807deb2`), with the single-call generator as its fallback.
 - **Say:** "Everything it sees now is fake: two thousand made-up customers and a flag made for this one session. Any page it asks for that doesn't exist, Grok writes on the spot."
 - **Plan B (VERIFIED file):** the measured run in [cursor/06-village.DONE.md](../cursor/06-village.DONE.md), said as a measurement: assignment 2.9 s cold, 9.0 s from the pool.
 

@@ -6,6 +6,7 @@ Generated 2026-12-18 with viem. **Testnet only, no real value.** Private keys ar
 |---|---|---|
 | OPERATOR (ThreatLedger owner, reporter "Potemkin (demo)", canary funder, BountyVault operator) | `0x601f4f3640381CBD05C507Fe2C3D51Eca5baEF98` | 0.15 AVAX, 15 EURC (0.14 AVAX after funding REPORTER_2) |
 | CANARY (static fallback bait; its key is planted in the village on purpose) | `0x90B6b175183718b0A9f99FbeaE24383C2f520Dc2` | 0.03 AVAX, 5 EURC |
+| HARNESS (drain receiver of our self-test harness; DECISIONS S20; key never enters the container) | `0x07053C63c2b0f6754FaF4eA16ccEd38E06bB01a0` | none (receives only drained canary funds) |
 | REPORTER_2 (second ThreatLedger reporter, "Partner company (demo)") | `0x5e9D825bD0C4e8108DC102D16Aa700DA31481203` | 0.01 AVAX (tx `0x4907a019…6a1d0e`) ([Snowtrace](https://testnet.snowtrace.io/address/0x5e9D825bD0C4e8108DC102D16Aa700DA31481203)) |
 
 Per-session canary wallets are generated at runtime by the Worker and funded from OPERATOR (ARCHITECTURE section 6).

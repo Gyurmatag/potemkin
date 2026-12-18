@@ -288,3 +288,12 @@ The Potemkin app starts from the deployed base. These decisions stay valid unles
 - **Decision:** spend caps on AI Gateway `vienna-hackathon` via Policies (the older spend-limit setting is deprecated), set by API with `npx cf ai-gateway policies create` on 2026-12-18 (Gyuri's go): everyone, all models, $5 per UTC hour (twice `GEN_BUDGET_PER_HOUR=200` × $0.0122, the highest keeper call cost in the gateway log) and $25 per UTC day. The gateway's request rate limit is not set: the only API path is a full gateway update that could reset authentication.
 - **Docs:** https://developers.cloudflare.com/ai-gateway/features/policies/
 - **Read:** 2026-12-18
+
+### S20. Harness receiver wallet and the first live run
+- **Decision:** the drain recipient (`HARNESS_ADDRESS`) is a fresh Fuji wallet, `0x07053C63c2b0f6754FaF4eA16ccEd38E06bB01a0`, generated on 2026-12-18 at ~14:15 CET with viem `generatePrivateKey`. Only the public address goes into `attacker/.env`; the key is in the gitignored `fuji-wallets.dev.vars`, so drained testnet funds can be recovered, and it never enters the container (the harness refuses any `*PRIVATE_KEY*` variable). `web/scripts/merge-dev-vars.mjs` copies only declared Worker secrets, so this key never reaches the Worker either.
+- **Run 1 (14:16 CET, launch `YAdUqgBTIuUT73JJ`):** the xAI API answered `permission-denied` to the first model call; 0 steps, 0 requests to the target, no transaction. Per S15 and `attacker/AUTHORIZATION.md` the prompt was not reworded and the run was not repeated; Gyuri decides the next step.
+- **Read:** 2026-12-18
+
+### S21. Commit attribution after the Grok Build afternoon
+- **Decision:** the `Co-Authored-By: Grok Build` trailer goes only on commits Grok Build itself produced (S17). Commits made with any other tool carry no Grok Build trailer, and the README claims Grok Build work only for trailer commits, counted at a named commit.
+- **Read:** 2026-12-18
