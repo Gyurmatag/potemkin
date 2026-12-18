@@ -113,8 +113,8 @@ Every decision links to the official documentation it follows and the date the p
 - **Docs:** https://docs.grok.com/build/agents-window/configuration/worktrees · https://docs.grok.com/build/agents-window/subagents
 - **Read:** 2026-12-18
 
-### D15. No application code before 12:00
-- The organisers published no rule on pre-built code; only plans, config and testnet wallets were prepared the night before (2026-12-18, 00:00-03:00).
+### D15. Pre-built code
+- The organisers published no rule on pre-built code (S11). Plans, config and testnet wallets were prepared the night before (2026-12-18, 00:00-03:00). The skeleton deploy and spike B are recorded with their own times in `cursor/01-skeleton.DONE.md`, `STATUS.md` and `spikes/b-daytona/RESULT.md`; the git history starts with `df44d78` (S12).
 
 ## Base (copied from the Vienna base, `~/Desktop/hackathon-base/docs/DECISIONS.md`)
 
