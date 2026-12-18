@@ -13,6 +13,7 @@ export {
   randomToken,
   signToken,
   stringsEqual,
+  toBase64Url,
   verifyPassword,
   verifyToken,
   type AcmeTokenPayload,

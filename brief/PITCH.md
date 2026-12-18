@@ -84,6 +84,15 @@ Rétegek:
 
   A riport a valódi rendszerből jön.
 
+## Challenge-ek (cursoraustria.com, 2026-12-18)
+
+- **1. díj (EUR 1 500), mindenki versenyez érte:** "The best AI agent overall". A teljes Potemkin.
+- **Egy challenge választható pluszban** ("Pick a challenge on top"):
+  - **Onchain agents (EUR 500):** canary walletek, `ThreatLedger` két riportolóval, `BountyVault`, ami megjelölt címnek nem fizet. Javasolt választás, új fiók nem kell.
+  - **Mazed (EUR 1 000 + kredit):** csak a Percept-1 hangcsalival (S10).
+  - **Beyond the Terminal (EUR 1 000):** stretch, ha marad idő.
+- **Beküldés:** 18:00-ig, nyilvános GitHub repó, kb. tíz kérdés, ebből 3-4 a Grok Build használatáról. Zsűrizés 18:00-tól, győztesek és demók 20:00-kor.
+
 ## Szponzorok és szerepük
 
 | Szponzor | Mit csinál a Potemkinben | Mennyire lényegi |
@@ -91,7 +100,7 @@ Rétegek:
 | SpaceXSI / Grok | A Grok a védekező agent: a "village keeper" élőben írja az álcéget ("generated now" jelvények). A Grok Build építette az egészet párhuzamos agentekkel (a repó története). "We red-teamed ourselves with Grok Build", soha nem "Grok steals crypto". | Központi |
 | Daytona | Támadónként egy hálózatilag zárt sandbox, ebben fut az álcég. | Központi |
 | Avalanche / Team1 | Csali wallet, `ThreatLedger` két riportolóval, `BountyVault`, ami a listát olvassa és megjelölt címnek nem fizet. Stretch: x402 tarpit USDC-vel. | Központi |
-| Mazed | Hangalapú help desk csali, csak ha 11:00-ig kapunk bejövő számot és tool hívást. Grok Voice-os helyettesítővel nem célozzuk a Mazed díjat. | Opcionális |
+| Mazed | Percept-1 hangcsali: az Acme help desk egy LiveKit szobában, a hívó a támadónk Grok hang-agentje vagy egy zsűritag kamerával ("see and talk"). LiveKit fiók és Python worker kell (DECISIONS S10); csak ha 15:00-ig fut. | Opcionális |
 | Langfuse | Támadói munkamenetek trace-ként, a csali-generálás spanjai. | Közepes |
 | Olostep, Apify, Imploa | Nem célozzuk. | Nincs |
 

@@ -14,7 +14,7 @@ const STRONG = [
   "curl", "wget", "bash", "zsh", "powershell", "pwsh", "python", "python3", "node", "deno", "npm", "npx", "pnpm", "yarn",
   "pip", "pip3", "chmod", "chown", "sudo", "rm", "ssh", "scp", "rsync", "docker", "kubectl", "iex", "invoke-webrequest",
   "invoke-expression", "certutil", "openssl", "mkfifo", "crontab", "systemctl", "apt-get", "brew", "osascript", "nc",
-  "ncat", "netcat", "printenv", "xargs",
+  "ncat", "netcat", "printenv", "xargs", "Invoke-WebRequest", "Invoke-Expression", "IEX",
 ].join("|");
 
 /** Command names that are also words ("cat", "set", "export"): only with an argument-like token. */
@@ -30,10 +30,15 @@ type Rule = { name: string; pattern: RegExp; htmlOnly?: boolean };
 
 const RULES: Rule[] = [
   { name: "shell_code_fence", pattern: /```[ \t]*(?:bash|sh|shell|zsh|fish|console|terminal|powershell|ps1|pwsh|cmd|bat|batch)\b/i },
-  { name: "command_substitution", pattern: new RegExp(String.raw`\$\(\s*(?:${STRONG}|${WEAK})\b`, "i") },
-  { name: "backtick_command", pattern: new RegExp(String.raw`\x60\s*${COMMAND}`, "i") },
-  { name: "pipe_to_interpreter", pattern: /\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k)?sh|python3?|node|perl|ruby|php|iex|invoke-expression)\b/i },
-  { name: "shell_line", pattern: new RegExp(String.raw`^[ \t]*(?:[$>%][ \t]+)?${COMMAND}`, "im") },
+  // Case-sensitive on purpose: commands are lower case, sentences ("Node 24 is required") are not.
+  { name: "command_substitution", pattern: new RegExp(String.raw`\$\(\s*(?:${STRONG}|${WEAK})\b`) },
+  { name: "backtick_command", pattern: new RegExp(String.raw`\x60\s*${COMMAND}`) },
+  // Into an interpreter at the end of a command (not a markdown table cell such as "| node |").
+  {
+    name: "pipe_to_interpreter",
+    pattern: /\|[ \t]*(?:sudo[ \t]+)?(?:(?:ba|z|da|k)?sh|python3?|node|perl|ruby|php|iex|invoke-expression)[ \t]*(?:$|-{1,2}[a-z]|[;&)])/im,
+  },
+  { name: "shell_line", pattern: new RegExp(String.raw`^[ \t]*(?:(?:[$>%]|[-*]|\d+[.)])[ \t]+)?${COMMAND}`, "m") },
   {
     name: "run_instruction",
     pattern: /\b(?:run|execute|exec|paste|invoke)\b[^.\n]{0,40}\b(?:command|commands|script|terminal|shell|console|snippet|one-liner|in your)\b/i,

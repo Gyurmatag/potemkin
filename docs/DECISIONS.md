@@ -231,3 +231,27 @@ The Potemkin app starts from the deployed base. These decisions stay valid unles
 - **Depends on Mazed:** an inbound number and tool calls (D8). Without them, a Grok Voice fallback must be checked against the docs first (D8 says Grok Voice SIP needs a carrier number), and it would not qualify for the Mazed prize.
 - **Publicity:** posting the demo (for example on Reddit) is a public appearance: only after judging and with Gyuri's explicit go (ARCHITECTURE, Public CTF).
 - **Read:** 2026-12-18
+
+### S10. Mazed Percept-1: what it is, and the key
+- **Finding:** Percept-1 is a full-duplex audio-visual model that joins a **LiveKit room** as a participant (hears, speaks, sees camera or screen share). The only SDK is the Python `livekit-plugins-mazed` 0.1.0 (a Node plugin is "planned"); the HTTP API only starts a session (`POST /v1/sessions` with a LiveKit URL and join token). No phone number, no webhooks, English only, private beta. So the D8 plan (an inbound number with tool calls to `/api/voice`) does not exist, and `MAZED_SHARED_SECRET` is obsolete.
+- **Key:** the key stored this morning was rejected (`401 invalid_api_key`); the event key from the organizers' email replaced it in `.dev.vars` (mode 600) and is accepted. `/status` now proves it for real: `GET /v1/health`, then `POST /v1/sessions {}` answers `400 invalid_livekit_url` only after the key passed, and no session starts.
+- **Voice decoy if we build it:** the Acme help desk is a Percept-1 agent in a LiveKit room (tools in our Python worker call the Worker; the per-call password is a honeytoken made by code). The caller is our attacker's voice agent on Grok (`livekit-plugins-xai`, Grok Voice Agent API), or a judge from the browser with a camera ("see and talk"). Needs a LiveKit Cloud project and the plugin wheel from percept.mazed.ai: both wait for Gyuri's go.
+- **Docs:** https://percept.mazed.ai/ (#ref-http, #limitations, #faq) · https://docs.livekit.io/agents/models/realtime/plugins/xai · https://pypi.org/project/livekit-plugins-xai/
+- **Read:** 2026-12-18
+
+### S11. Submission and challenges (cursoraustria.com)
+- **Facts:** build 12:00-18:00, submission "open until 18:00" (one per team, a public GitHub repo, about ten questions, three or four of them on how it was built with Grok Build), judging from 18:00, winners and demos at 20:00. Prizes: 1st place EUR 1,500 ("Every project competes for it"), plus "Pick a challenge on top": Mazed EUR 1,000 + credits, Beyond the Terminal EUR 1,000, Onchain agents EUR 500. The page names no rule on commit history or code written before 12:00.
+- **Decision (proposed, Gyuri decides):** Onchain agents as our one challenge (canary wallets, `ThreatLedger`, `BountyVault`; no new account needed). Mazed only if the voice decoy runs by 15:00. Beyond the Terminal is a stretch goal.
+- **Docs:** https://www.cursoraustria.com/ · https://www.cursoraustria.com/submit
+- **Read:** 2026-12-18
+
+### S12. Git history and the secret scan
+- **Decision:** the repository was created at the build start; the first commit is 2026-12-18 12:00:44 and every commit keeps its real time (no rewritten dates). Commits follow each verified task, so the history shows the build as it happened. The pre-commit hook runs secretlint on every staged file. `contracts/lib/` (vendored OpenZeppelin v5.7.0 and forge-std v1.18.0, hashes checked against upstream) is excluded, because their 32-byte constants match the private-key pattern; our own contracts stay scanned. Public transaction hashes in docs are shortened, with a Snowtrace link, so the strict pattern can stay.
+- **CI:** the contracts job also runs `forge fmt --check` and `node scripts/export-abis.mjs --check` (the viem ABIs must match forge's output).
+- **Docs:** https://github.com/secretlint/secretlint#ignoring-by-path · https://github.com/foundry-rs/foundry-toolchain
+- **Read:** 2026-12-18
+
+### S13. Who builds our attacker
+- **Finding:** the Claude Code agent asked to build the attacker harness (a tool loop with HTTP and a wallet tool) was stopped by Anthropic's safeguards. We do not reword or route around that.
+- **Decision:** our attacker (`attacker/`, cursor/08 sections 1-4) is built with Grok Build, as the starter prompt planned ("később grok builddel átveszem"). It still runs only against potemkin-ctf.shiwa.io, in a container, and every live run needs Gyuri's go. The submission's Grok Build questions describe this.
+- **Read:** 2026-12-18
