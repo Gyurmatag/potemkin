@@ -1,7 +1,10 @@
+import { env } from "cloudflare:workers";
 import type { Metadata, Viewport } from "next";
+import { consoleSignedIn } from "@/app/_server/console-page";
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { TheaterProvider } from "@/hooks/use-theater";
 import { site } from "@/lib/site";
 import "./globals.css";
 
@@ -15,13 +18,22 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#070912", colorScheme: "dark", width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+/** The chain the canaries and the ThreatLedger live on (the CHAIN_ID text binding). */
+function chainId(): string | null {
+  const value = (env as unknown as Record<string, unknown>).CHAIN_ID;
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const signedIn = await consoleSignedIn();
   return (
     <html lang="en">
       <body className="min-h-dvh">
         <TooltipProvider>
-          <SiteHeader />
-          {children}
+          <TheaterProvider enabled={signedIn}>
+            <SiteHeader signedIn={signedIn} chainId={chainId()} />
+            {children}
+          </TheaterProvider>
           <Toaster theme="dark" position="bottom-center" />
         </TooltipProvider>
       </body>

@@ -4,8 +4,10 @@ import { useMemo } from "react";
 import { EmptyState } from "@/components/brand-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConsoleJson } from "@/hooks/use-console-json";
+import type { FindingsListResponse } from "@/lib/findings/types";
 import type { SessionDetailResponse, TheaterEvent } from "@/lib/types";
-import { chainMatcher, liveItems, mergeTimeline, recordItems, type SessionRow, type TimelineItem } from "./model";
+import { cn } from "@/lib/utils";
+import { chainMatcher, findingItems, liveItems, mergeTimeline, recordItems, type SessionRow, type TimelineItem } from "./model";
 import { TimelineRow } from "./timeline-row";
 
 /**
@@ -15,13 +17,18 @@ import { TimelineRow } from "./timeline-row";
 export function useSessionTimeline(sessionId: string | null, session: SessionRow | null, events: readonly TheaterEvent[]) {
   const detail = useConsoleJson<SessionDetailResponse>(sessionId ? `/api/sessions/${encodeURIComponent(sessionId)}` : null);
   const current = detail.data && sessionId && detail.data.session.id === sessionId ? detail.data : null;
+  // Only a confirmed session has a finding; the list reloads when the stream reports a finding step.
+  const findingVersion = useMemo(() => events.filter((event) => event.type === "finding").length, [events]);
+  const confirmed = (session ?? current?.session)?.classification === "confirmed";
+  const findings = useConsoleJson<FindingsListResponse>(sessionId && confirmed ? "/api/findings" : null, findingVersion, 2_000);
 
   const items = useMemo<TimelineItem[]>(() => {
     if (!sessionId) return [];
     const known = session ?? current?.session ?? null;
     const match = chainMatcher({ tag: known?.tag ?? "", canaryAddress: known?.canaryAddress ?? null }, events, sessionId);
-    return mergeTimeline(current ? recordItems(current) : [], liveItems(events, sessionId, match));
-  }, [sessionId, session, current, events]);
+    const record = [...(current ? recordItems(current) : []), ...findingItems(findings.data?.findings ?? [], sessionId)];
+    return mergeTimeline(record, liveItems(events, sessionId, match));
+  }, [sessionId, session, current, events, findings.data]);
 
   return { items, detail: current, error: detail.error, loading: detail.loading && !current, status: detail.status, reload: detail.reload };
 }
@@ -67,11 +74,8 @@ export function TimelineList({
           History could not be loaded ({error}); showing the live events only.
         </p>
       ) : null}
-      {/* the rail: 1 px, through the centre of every row's node (Row: px-2 + a 1rem node column) */}
-      <ol
-        aria-label="Timeline, newest first"
-        className="relative flex flex-col gap-0.5 before:absolute before:inset-y-3 before:left-[15.5px] before:w-px before:bg-[linear-gradient(to_bottom,var(--line-strong),var(--line)_70%,transparent)]"
-      >
+      {/* each row draws its own piece of the rail, so the rail stays continuous through dashed village rows */}
+      <ol aria-label="Timeline, newest first" className="flex flex-col gap-px overflow-hidden">
         {newestFirst.map((item) => (
           <li key={item.key} className="enter-row">
             <TimelineRow item={item} />
@@ -84,5 +88,35 @@ export function TimelineList({
         </p>
       ) : null}
     </>
+  );
+}
+
+/** The key to the log, in the words of the house language: solid is real, dashed is a front. */
+export function TimelineLegend({ className }: { className?: string }) {
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.6875rem] text-muted-foreground", className)}>
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden className="real-line h-2.5 w-4 rounded-[3px]" />
+        Real system
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden className="stage h-2.5 w-4 rounded-[3px]" />
+        Village, a decoy
+      </span>
+      <span aria-hidden className="h-3 w-px bg-line" />
+      <LegendDot className="bg-warn">Suspect</LegendDot>
+      <LegendDot className="bg-bad">Confirmed or canary drained</LegendDot>
+      <LegendDot className="bg-decoy-hot">Generated now</LegendDot>
+      <LegendDot className="bg-chain">On chain</LegendDot>
+    </div>
+  );
+}
+
+function LegendDot({ className, children }: { className: string; children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span aria-hidden className={cn("size-2 rounded-full", className)} />
+      {children}
+    </span>
   );
 }

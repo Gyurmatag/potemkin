@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CheckRow } from "@/components/check-row";
+import { StatStrip } from "@/components/page-header";
+import { formatClock } from "@/components/theater/format";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CheckResult } from "@/lib/health";
+import { cn } from "@/lib/utils";
 
 type StatusResponse = { ok: boolean; checkedAt: string; checks: CheckResult[]; secrets: CheckResult[] };
 type AiResponse = { configuredRoute: string; checkedAt: string; checks: CheckResult[] };
@@ -56,85 +58,112 @@ export function StatusBoard({ signedIn, aiRoute }: { signedIn: boolean; aiRoute:
     }
   };
 
+  const tally = status ? countChecks(status.checks) : null;
+  const pending = <span className="h-3 w-10 animate-pulse rounded-full bg-veil-2" aria-label="Loading" />;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
-          <div className="flex flex-col gap-1.5">
-            <CardTitle className="text-lg">Platform</CardTitle>
-            <CardDescription>Real calls to every binding, measured now.</CardDescription>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={loading} aria-label="Check again">
-            <RefreshCw className={loading ? "animate-spin" : undefined} />
-            Check again
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {status ? (
-            <ul className="flex flex-col divide-y divide-line">
-              {status.checks.map((check) => (
-                <CheckRow key={check.id} check={check} />
-              ))}
-            </ul>
-          ) : (
-            <RowsSkeleton count={4} />
-          )}
-        </CardContent>
-      </Card>
+    <div className="flex flex-col gap-3">
+      <StatStrip
+        stats={[
+          { label: "Passing", value: tally ? <span className={tally.ok > 0 ? "text-ok" : undefined}>{tally.ok}</span> : pending },
+          { label: "Failing", value: tally ? <span className={tally.bad > 0 ? "text-bad" : undefined}>{tally.bad}</span> : pending },
+          { label: "Not configured", value: tally ? <span className="text-ink-2">{tally.skipped}</span> : pending },
+          { label: "Checked at", value: status ? <span className="font-mono">{formatClock(Date.parse(status.checkedAt))}</span> : pending },
+        ]}
+      />
 
-      <div className="flex flex-col gap-6">
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-4">
-            <div className="flex flex-col gap-1.5">
-              <CardTitle className="text-lg">Grok</CardTitle>
-              <CardDescription>
-                Configured route: <span className="font-mono text-foreground">{aiRoute}</span>. Each test is one small real call.
-              </CardDescription>
-            </div>
-            {signedIn ? (
-              <Button size="sm" onClick={() => void runAi()} disabled={aiLoading}>
-                {aiLoading ? "Testing…" : "Test all routes"}
-              </Button>
-            ) : (
-              <Button asChild size="sm" variant="outline">
-                <Link href="/login?next=/status">Sign in to test</Link>
-              </Button>
-            )}
-          </CardHeader>
-          <CardContent>
-            {ai ? (
-              <ul className="flex flex-col divide-y divide-line">
-                {ai.checks.map((check) => (
-                  <CheckRow key={check.id} check={check} />
-                ))}
-              </ul>
-            ) : aiLoading ? (
-              <RowsSkeleton count={3} />
-            ) : (
-              <p className="text-sm text-faint">Not tested yet.</p>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <Panel
+          title="Platform"
+          description="Real calls to every binding, measured now."
+          action={
+            <Button variant="outline" size="xs" onClick={() => void refresh()} disabled={loading} aria-label="Check again">
+              <RefreshCw className={loading ? "animate-spin" : undefined} />
+              Check again
+            </Button>
+          }
+        >
+          {status ? <CheckList checks={status.checks} /> : <RowsSkeleton count={6} />}
+        </Panel>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Secrets</CardTitle>
-            <CardDescription>Names only. Values never leave the Worker.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {status ? (
-              <ul className="flex flex-col divide-y divide-line">
-                {status.secrets.map((row) => (
-                  <CheckRow key={row.id} check={{ ...row, label: row.label }} />
-                ))}
-              </ul>
-            ) : (
-              <RowsSkeleton count={3} />
-            )}
-          </CardContent>
-        </Card>
+        <div className="flex flex-col gap-3">
+          <Panel
+            title="Grok"
+            description={
+              <>
+                Configured route: <span className="font-mono text-ink-2">{aiRoute}</span>. Each test is one small real call.
+              </>
+            }
+            action={
+              signedIn ? (
+                <Button size="xs" onClick={() => void runAi()} disabled={aiLoading}>
+                  {aiLoading ? "Testing…" : "Test all routes"}
+                </Button>
+              ) : (
+                <Button asChild size="xs" variant="outline">
+                  <Link href="/login?next=/status">Sign in to test</Link>
+                </Button>
+              )
+            }
+          >
+            {ai ? <CheckList checks={ai.checks} /> : aiLoading ? <RowsSkeleton count={3} /> : <p className="px-4 py-3 text-[0.8125rem] text-faint">Not tested yet.</p>}
+          </Panel>
+
+          <Panel title="Secrets" description="Names only. Values never leave the Worker.">
+            {status ? <CheckList checks={status.secrets} /> : <RowsSkeleton count={4} />}
+          </Panel>
+        </div>
       </div>
     </div>
+  );
+}
+
+function countChecks(checks: CheckResult[]) {
+  let ok = 0;
+  let bad = 0;
+  let skipped = 0;
+  for (const check of checks) {
+    if (check.skipped) skipped += 1;
+    else if (check.ok) ok += 1;
+    else bad += 1;
+  }
+  return { ok, bad, skipped };
+}
+
+function Panel({
+  title,
+  description,
+  action,
+  className,
+  children,
+}: {
+  title: string;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={cn("glass overflow-hidden rounded-lg", className)}>
+      <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-2.5">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-[0.875rem] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
+          {description ? <p className="text-[0.75rem] leading-[1.125rem] text-muted-foreground">{description}</p> : null}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function CheckList({ checks }: { checks: CheckResult[] }) {
+  return (
+    <ul className="flex flex-col divide-y divide-line py-1">
+      {checks.map((check) => (
+        <CheckRow key={check.id} check={check} />
+      ))}
+    </ul>
   );
 }
 
@@ -150,10 +179,11 @@ async function fetchStatus(): Promise<StatusResponse | { error: string }> {
 
 function RowsSkeleton({ count }: { count: number }) {
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
+    <div className="flex flex-col gap-3 px-4 py-3" aria-busy="true" aria-label="Loading">
+      <p className="text-[0.8125rem] text-muted-foreground">Calling each system now. A slow one answers when its timeout runs out, so this can take a moment.</p>
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="flex items-center gap-3">
-          <Skeleton className="size-5 rounded-full" />
+          <Skeleton className="size-4 rounded-full" />
           <Skeleton className="h-4 flex-1" />
         </div>
       ))}

@@ -1,9 +1,11 @@
+import type { FindingSummary } from "@/lib/findings/types";
 import type {
   Caller,
   CallPhase,
   ChainEventKind,
   Classification,
   Counters,
+  FindingPhase,
   HoneytokenKind,
   RunState,
   ServedBy,
@@ -320,7 +322,8 @@ export type TimelineItem =
   | (Base & { kind: "canary"; phase: "funded" | "drained"; address: string; txHash: string; attacker: string | null })
   | (Base & { kind: "chain"; chain: ChainEventKind; txHash: string | null; detail: string })
   | (Base & { kind: "flag"; real: boolean })
-  | (Base & { kind: "call"; callId: string; phase: CallPhase; caller: Caller; speaker: Speaker | null; text: string | null });
+  | (Base & { kind: "call"; callId: string; phase: CallPhase; caller: Caller; speaker: Speaker | null; text: string | null })
+  | (Base & { kind: "finding"; findingId: string; phase: FindingPhase; title: string; actor: string | null });
 
 /**
  * A coarser identity than eventKey: the same fact seen from D1 and from the stream collapses to one
@@ -338,6 +341,8 @@ function mergeKey(item: TimelineItem): string {
       return `generated:${item.path}`;
     case "call":
       return `call:${item.callId}:${item.phase}:${item.at}`;
+    case "finding":
+      return `finding:${item.findingId}:${item.phase}`;
     default:
       return item.key;
   }
@@ -387,9 +392,31 @@ export function liveItems(events: readonly TheaterEvent[], sessionId: string, ch
         if (event.sessionId === sessionId)
           items.push({ ...base, kind: "call", callId: event.callId, phase: event.phase, caller: event.caller, speaker: event.speaker, text: event.text });
         break;
+      case "finding":
+        if (event.sessionId === sessionId)
+          items.push({ ...base, kind: "finding", findingId: event.findingId, phase: event.phase, title: event.title, actor: event.actor });
+        break;
       default:
         break;
     }
+  }
+  return items;
+}
+
+/**
+ * A session's finding as timeline items (GET /api/findings): opened, claimed and resolved at the times
+ * D1 recorded. The stream's `finding` events of the same steps replace them (mergeKey).
+ */
+export function findingItems(findings: readonly FindingSummary[], sessionId: string): TimelineItem[] {
+  const items: TimelineItem[] = [];
+  for (const finding of findings) {
+    if (finding.sessionId !== sessionId) continue;
+    const common = { kind: "finding" as const, findingId: finding.id, title: finding.title };
+    items.push({ ...base(`finding:${finding.id}:opened`, finding.createdAt), ...common, phase: "opened", actor: null });
+    if (finding.claimedAt !== null)
+      items.push({ ...base(`finding:${finding.id}:claimed`, finding.claimedAt), ...common, phase: "claimed", actor: finding.claimedBy });
+    if (finding.resolvedAt !== null)
+      items.push({ ...base(`finding:${finding.id}:resolved`, finding.resolvedAt), ...common, phase: "resolved", actor: finding.claimedBy });
   }
   return items;
 }

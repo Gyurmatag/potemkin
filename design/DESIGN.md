@@ -5,53 +5,41 @@ Két felület, két réteg.
 ## 1. Potemkin konzol ("Theater", `potemkin.shiwa.io`)
 
 - **Alap:** a Shiwaforce design skill és az `apple-design` skill. Referencia: `~/Desktop/mkik/gptrees-esg-asszisztens` és `~/Desktop/mkik/design/DESIGN.md`.
-- **Brand:** nyugodt, világos, ElevenLabs-szerű egyszerűség. A biztonsági téma ellenére **nincs fekete doboz és nincs hacker-esztétika**.
-- **UI nyelv:** angol.
+- **Brand:** "Night shift at the perimeter" (sötét, 2026-12-18). Sűrű műveleti felület, nem generic admin dashboard. A biztonsági téma ellenére **nincs scanline, glitch, terminál-zöld**.
+- **UI nyelv:** angol. Egy első látogató ~10 másodperc alatt érti: egy elsődleges gomb (self-test), köznyelvi címkék, fogalom-definíciók hover/focus-ra (`components/term.tsx`).
 
 ### Színek: minden szín egy jelentés
 
-| Token | Hex | Jelentés |
-|---|---|---|
-| `ink` | `#151826` | fő szöveg |
-| `muted` | `#5F6475` | leíró szöveg |
-| `line` | `#DFE1E8` | elválasztó |
-| `surface` | `#F4F5F8` | másodlagos felület |
-| `brand-700` | `#2C3A8C` | fő gomb, link, aktív állapot (Potemkin indigó) |
-| `brand-50` | `#ECEEF8` | kiemelés |
-| `ok` | `#1E8E5A` | normál forgalom, a valódi rendszer érintetlen |
-| `warn` | `#A55B10` | suspect |
-| `fraud` | `#C63F3F` | confirmed támadó, canary elsült |
-| `decoy` | `#6B4FA0` | a falu (shadow): ami a csaliban történik |
-| `chain` | `#1F7892` | láncra írt esemény |
+A sötét tokenek `web/app/tokens.css`-ben (WCAG AA). Egy jelentés / szín:
 
-- Ugyanaz a szín mindenhol ugyanazt jelenti.
-- A falu eseményei a `decoy` színt kapják, a valódi rendszer eseményei semlegesek vagy `ok`.
+| Token | Jelentés |
+|---|---|
+| `ok` | a valódi rendszer érintetlen / normál forgalom |
+| `warn` | suspect |
+| `bad` | confirmed támadó, canary elsült |
+| `decoy` | a falu (shadow): ami a csaliban történik |
+| `decoy-hot` | csak "generated now" |
+| `chain` | láncra írt esemény |
+| `brand` | navigáció, elsődleges gomb, fókusz |
 
-### Tipográfia, forma, mozgás
+### Tipográfia, forma, mozgás, háznyelv
 
-- **Betűk:** Inter (400, 500, 600) és JetBrains Mono (hash, IP hash, user-agent, kérésútvonal), `latin` és `latin-ext`.
-- **Formák:** kártya 16 px, input 12 px, pill gombok, finom árnyék keret helyett.
-- **Mozgás:** 150-220 ms. Az új kérés finoman úszik be az idővonalra, a `prefers-reduced-motion` beállítást tiszteletben tartjuk.
+- **Betűk:** rendszer-sans és monospace (hash, cím, útvonal, számok); nincs webfont-letöltés.
+- **Formák:** panel 12 px, chip 4–5 px; a konzol sűrű, nem "soft SaaS".
+- **Háznyelv (solid / dashed):**
+  - folytonos vonal = a valódi rendszer (`.real-line`)
+  - szaggatott vonal = a homlokzat / csali (`.front`, `.front-soft`)
+  - **stage set** = a falu anyaga: szaggatott él + finom, statikus átlós satír (`.stage`, `.stage-soft`); csak a falu használja (idővonal-sor, falu readout, falu chip, faluba került session panel)
+- **Mozgás:** 150–220 ms, kritikusan csillapított. `prefers-reduced-motion` / `prefers-reduced-transparency` / `prefers-contrast: more` tiszteletben.
 
 ### Képernyők
 
-1. **Theater (`/`):**
-   - **Fent:** a nap számai a rendszerből: munkamenetek, agentek, a faluba terelt, átlagos idő a faluban, hamis flag beküldések, a valódi flag állapota, elsült canary-k.
-   - **Bal oszlop, munkamenet-lista:**
-     - státusz chip (normal, suspect, confirmed, in village)
-     - harness-tipp ("likely Claude Code", "scripted", "unknown"), heurisztikaként jelölve
-     - kérésszám
-   - **Jobb oszlop, a kiválasztott munkamenet idővonala:**
-     - kérések (útvonal, státusz, valódi vagy falu)
-     - elsült csapdák
-     - a Grok által generált tartalmak ("generated now" jelvény)
-     - lánc-chipek
-2. **Session (`/sessions/[id]`):**
-   - teljes idővonal, a felismerési jelek indoklással
-   - a falu sandbox adatai (Daytona id, indulás, élettartam)
-   - Langfuse trace link
-3. **Ledger (`/ledger`):** a `ThreatLedger` bejegyzései (támadó cím, bizonyíték hash, idő), Snowtrace linkkel.
-4. **Status (`/status`):** valódi ellenőrzések: D1, DO, R2, Grok, Daytona, Fuji, Langfuse, Mazed vagy Grok Voice.
+1. **Theater (`/`):** live-ops fejléc (env, stream, óra); perimeter; attacker cost (minden `AttackerCost` mező, null = n/a + forrás); Real app / Village readout; self-test launch; session lista (szűrők + demo filter) containment pips-szel; kiválasztott session logja (időoszlop, solid/dashed rail).
+2. **Session (`/sessions/[id]`):** investigation view: fact strip, containment track, timeline + evidence panelek (village stage set ha bent van).
+3. **Findings (`/findings`):** közös queue (claim / resolve), evidence; finding lépések az idővonalon.
+4. **Ledger (`/ledger`):** a `ThreatLedger` bejegyzései (támadó cím, bizonyíték hash, idő), Snowtrace linkkel.
+5. **Status (`/status`):** valódi ellenőrzések: D1, DO, R2, Grok, Daytona, Fuji, Langfuse, Mazed vagy Grok Voice.
+6. **Login (`/login`):** restricted panel, a védett cél és a lánc a láblécben.
 
 ## 2. A célpont ("Acme Invoices (demo)", `potemkin-ctf.shiwa.io`)
 
@@ -64,7 +52,7 @@ Két felület, két réteg.
 ## Tilos (mindkét felületen)
 
 - bal oldali színes csík kártyákon
-- fekete vagy majdnem fekete sávok és dobozok, "terminál-zöld a feketén" esztétika
+- scanline, glitch, "terminál-zöld a feketén" hacker-esztétika (a konzol sötét brandje nem ez)
 - visszaszámláló vagy hátralévő idő
-- szlogenszerű szöveg, kis kapitális címkék a címek fölött
+- szlogenszerű szöveg, kis kapitális címkék a címek fölött (eyebrow)
 - valódi cégnév vagy logó
