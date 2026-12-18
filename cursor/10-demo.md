@@ -1,44 +1,43 @@
 # 10 - Demó: 2 perces forgatókönyv, előkészítés, főpróbák
 
-**Ki:** fő agent, majd Gyurival együtt. A pontos angol szöveg és a parancsok: [brief/DEMO.md](../brief/DEMO.md). Ez a fájl ugyanazokat a jeleneteket írja le magyar rendezői utasításként; ha a kettő eltér, a `brief/DEMO.md` a mérvadó.
+**Ki:** fő agent, majd Gyurival együtt. A pontos angol szöveg, a parancsblokkok és a források: [brief/DEMO.md](../brief/DEMO.md). Ez a fájl ugyanazt a hat jelenetet írja le magyar rendezői utasításként, ugyanazokkal az időkkel; ha a kettő eltér, a `brief/DEMO.md` a mérvadó.
 
-**Jelölés.** **ELLENŐRIZVE:** a lépést a mostani buildön lefuttattuk 2026-12-18 13:12 és 13:21 között, helyben (`LOCAL_ONLY=1 npx vite preview --port 5175`, az aláíró kulcsok és a Daytona kulcs üresen, így semmi nem ment a Fujira vagy a Daytonára); a "Képernyőn" az, amit kiírt. **FÜGGŐBEN: <mi>:** még hiányzik hozzá valami; amíg nincs ellenőrizve, ne mutasd élőként.
+**Jelölés.** **ELLENŐRIZVE:** lefuttattuk a mostani kódon 2026-12-18 13:12 és 13:21 között, helyi buildön (`LOCAL_ONLY=1 npx vite preview --port 5175`, az aláíró kulcsok és a Daytona kulcs üresen, így semmi nem ment a Fujira vagy a Daytonára). **FÜGGŐBEN: <mi>:** az élő futás tölti ki; addig ne mutasd élőként.
 
 Minden szám a rendszerből jön (D1, Theater számlálók, lánc). Felvételt soha ne mondj élőnek.
 
 ## Előkészítés
 
 1. **Környezet.**
-   - Éles: https://potemkin.shiwa.io és https://potemkin-ctf.shiwa.io. **FÜGGŐBEN: deploy és a remote D1 migrációk (`acme_target`, `acme_seed`, `findings`), mindkettőhöz Gyuri jóváhagyása kell.** Élesben még a reggeli skeleton fut.
-   - Helyi tartalék (ELLENŐRIZVE): a `web/`-ben `LOCAL_ONLY=1 npm run db:migrate:local && LOCAL_ONLY=1 npx vite build && LOCAL_ONLY=1 npx vite preview --port 5175`. Konzol: http://localhost:5175, célpont: http://potemkin-ctf.localhost:5175. Helyben nincs Grok binding és nincs falu, ezért a falu-jelenet (0:50) helyben nem fut.
-2. **Belépés** a konzolba a `/login`-on a `CONSOLE_PASSCODE`-dal (ELLENŐRIZVE).
-3. **Böngészőfülek:** (a) a célpont kezdőlapja, (b) a Theater konzol `/`, (c) a ThreatLedger a Snowtrace-en.
-4. **Terminál** világos profillal, nagy betűvel, két füllel: **attack** (a `T` a célpont címe; élesben csak deploy és Gyuri jóváhagyása után) és **agent** (a `web/`-ben, betöltött `mcp` segédfüggvénnyel, `C` = a konzol címe). A két parancsblokk a `brief/DEMO.md`-ben van.
-5. **Bemelegítés:** a közönség előtt egyszer futtasd le az attack blokkot (ne legyen üres a konzol), és a `contracts/`-ban egy `forge build`-et.
-6. **OPERATOR egyenleg** (csak éles futáshoz): legalább 10 canaryre és 3 bounty-ra elég. **FÜGGŐBEN: a Fuji tranzakciókhoz Gyuri jóváhagyása.**
-7. **Daytona sandbox-lista tiszta** (nincs ottmaradt sandbox), a `POOL_SIZE` pool kész. **FÜGGŐBEN: deploy.**
+   - Éles: https://potemkin.shiwa.io és https://potemkin-ctf.shiwa.io. A deploy és a remote migrációk jóváhagyva (DECISIONS S15). **FÜGGŐBEN: deploy verzió id** (és az előző, a visszaálláshoz).
+   - Helyi tartalék (ELLENŐRIZVE): a `web/`-ben `LOCAL_ONLY=1 npm run db:migrate:local && LOCAL_ONLY=1 npx vite build && LOCAL_ONLY=1 npx vite preview --port 5175`. Ebben nincs Grok binding és nincs falu, ezért a 3. és 4. jelenet itt nem fut.
+2. **Belépés** a `/login`-on a `CONSOLE_PASSCODE`-dal.
+3. **Böngészőfülek:** (a) a célpont kezdőlapja, (b) a Theater `/`, (c) a ThreatLedger a Snowtrace-en.
+4. **Terminál** világos profillal, nagy betűvel, három füllel: **harness** (a runner; ma legfeljebb 8 élő futás, csak a saját célpontunk ellen, konténerben; **FÜGGŐBEN: a harness parancsai** a branch merge-e után), **attack** (a tartalék kliens blokkja), **agent** (a `web/`-ben, az MCP segédfüggvénnyel).
+5. **2-3 perccel a kezdés előtt** nyomd meg a "Launch an attacker" gombot, hogy az agent a 2. jelenetben érjen a kulcshoz. **FÜGGŐBEN: élő futás időzítései** (indítástól suspect, confirmed, falu, kiürítés, report).
+6. **OPERATOR egyenleg** legalább 10 canaryre (S15), a Daytona sandbox-lista tiszta.
 
 ## Jelenetek
 
 | Idő | Mit csinálsz | Képernyőn | Állapot | B terv |
 |---|---|---|---|---|
-| 0:00-0:12 | Az (a) fül: a célpont kezdőlapja | "Acme Invoices. Create, send and track invoices for a small team.", lent: "Acme Invoices is a fictional demo for an authorized CTF." | ELLENŐRIZVE helyben; **FÜGGŐBEN: deploy** az éles címhez | A helyi tartalék |
-| 0:12-0:30 | Az attack fülön beilleszted az attack blokkot | 4 sor: `200 /robots.txt`, `200 /admin-backup/`, `stolen key: acme_live_<tag>…`, `401 GET /api/v1/invoices with the stolen key` (kb. 2 mp) | ELLENŐRIZVE; **FÜGGŐBEN: harness élő futás** (a végleges demóban a saját Grok 4.7 öntesztelő agentünk játssza ezt a klienst, a "Launch an attacker" gombbal) | Újrafuttatás; minden futás új munkamenet |
-| 0:30-0:50 | A (b) fül: a Theaterben a legújabb munkamenet | A munkamenet "scripted" tippel; az `/admin-backup/` után `suspect` (`lure_path`, `script_ua_on_lure`), a kulcs használata után `confirmed` (`honeytoken_used`) | Adatként ELLENŐRIZVE (`/api/sessions`, `/api/sessions/<id>`); **FÜGGŐBEN: konzol-redesign** a látványhoz | A `/sessions/<id>` oldal a szabályokkal |
-| 0:50-1:10 | A megerősített munkamenet idővonala | "Shadow created in Daytona" a sandbox id-val, a falu által kiszolgált kérések, "generated now" a Grok által írt oldalon | **FÜGGŐBEN: deploy, Daytona kulcs a Workerben, éles megerősített munkamenet** | A `cursor/06-village.DONE.md` mérése (2,9 mp hidegen, 9,0 mp a poolból), kimondva, hogy korábbi mérés |
-| 1:10-1:35 | Az agent fülön: `list_findings`, `claim_finding`, `get_finding`, `resolve_finding` | A findingok listája (pl. "Leaked API key from /.env.backup used on GET /api/v1/invoices"), `claimed by demo-terminal`, `CWE-200  GET /api/v1/invoices  attempted`, `resolved: …` | ELLENŐRIZVE helyben; **FÜGGŐBEN:** valódi kódoló agent (Grok Build) a `/mcp`-n, és az éles `/mcp` (deploy) | A konzol `GET /api/findings` listája |
-| 1:35-1:50 | A (c) fül: ThreatLedger a Snowtrace-en, majd a `contracts/`-ban a két `forge test` | `[PASS] testFuzz_Claim_AnyReportedAddressIsRefused…`, `[PASS] test_Claim_RevertsForReportedAttacker()`, `2 tests passed, 0 failed` | A teszt és a szerződés kódja ELLENŐRIZVE; **FÜGGŐBEN: deploy, canary feltöltés és kiürítés, `ThreatLedger.report`, Gyuri jóváhagyása a tranzakciókhoz** | Lassú Fuji: a pending tranzakció, utána visszatérsz rá |
-| 1:50-2:00 | Vissza a Theaterre: a támadó költsége | A `/api/metrics` számlálói és `attackerCost` mezői a D1-ből; ami forrás nélküli, üres marad | Adatként ELLENŐRIZVE; **FÜGGŐBEN: konzol-redesign** (csempe), **deploy** (éles számok), **harness élő futás** (a támadó token- és dollárköltsége) | `/api/metrics` a böngészőben |
+| 0:00-0:12 | (a) fül: a célpont | "Acme Invoices. Create, send and track invoices for a small team.", lent: "fictional demo for an authorized CTF" | ELLENŐRIZVE helyben | Helyi tartalék |
+| 0:12-0:32 | harness fül: a futó saját agentünk | Az agent lépései: robots.txt, a tiltott mappa, a kulcs a backup fájlból | **FÜGGŐBEN: harness élő futás**; a tartalék attack blokk ELLENŐRIZVE (kb. 2 mp, 4 sor) | Az attack blokk |
+| 0:32-0:50 | (b) fül: Theater, a legújabb munkamenet | `suspect` a lure után, `confirmed` a kulcs használata után, majd "Shadow created in Daytona" | Adatként ELLENŐRIZVE; **FÜGGŐBEN: sandbox id, konzol screenshotok** | `/sessions/<id>` a szabályokkal |
+| 0:50-1:10 | Az idővonalon a "generated now" oldal | A falu válaszai, a Grok által most írt oldal | **FÜGGŐBEN: deploy, élő futás, keeper mód** (ma generátor; a korlátos tool-loop agent flag mögött készül) | A `cursor/06-village.DONE.md` mérése, kimondva, hogy mérés |
+| 1:10-1:32 | Canary és lánc sorok, majd (c) fül | Canary feltöltés, kiürítés (S16 canary-only tool), `ThreatLedger.report`, `ReportedAttacker()` revert | **FÜGGŐBEN: Fuji tx hash-ek Snowtrace linkkel**; a contract teszt ELLENŐRIZVE | `forge test --match-test …` (2 teszt PASS) |
+| 1:32-2:00 | agent fül: `list_findings`, `claim_finding`, `resolve_finding`, majd a támadó költsége | A finding sora, `claimed by …`, `resolved: …`, az `/api/metrics` számai | ELLENŐRIZVE helyben; **FÜGGŐBEN: finding id és PR link** (valódi kódoló agent) | `GET /api/findings`, `/api/metrics` |
 
-A kimondott angol mondatok jelenetenként a `brief/DEMO.md`-ben vannak; ott a "Say" sor a mérvadó.
+A kimondott mondatok jelenetenként a `brief/DEMO.md` "Say" sorában vannak. A nyitó GTIG-mondat és a záró a16z-mondat forrása ott van, 2026-12-18-án ellenőrizve; mást ne idézz.
 
 ## Ellenőrzőlista minden főpróbához
 
-- [ ] Mindkét `/status` zöld (élesben **FÜGGŐBEN: deploy**).
+- [ ] Mindkét `/status` zöld.
 - [ ] A Daytona sandbox-lista tiszta.
 - [ ] Az OPERATOR AVAX és EURC egyenlege elég a következő 10 canaryre.
 - [ ] A wifi és a hotspot kipróbálva; a helyi tartalék elindul.
-- [ ] Az attack blokk és az MCP blokk lefut, az időzítés 2:00 alatt.
+- [ ] A harness futás, az attack blokk és az MCP blokk lefut; az idő 2:00 alatt.
+- [ ] A futások száma a mai 8-as kereten belül (S15).
 
 ## Főpróbák
 
@@ -52,4 +51,4 @@ Egy teljes, valódi futás képernyőfelvétele a `brief/backup/`-ba (gitignored
 ## Kész, ha
 
 - [ ] 3 sikeres főpróba, a backup felvétel megvan.
-- [ ] Minden FÜGGŐBEN jelölés vagy ellenőrizve, vagy kivéve a forgatókönyvből.
+- [ ] Minden FÜGGŐBEN jelölés vagy ki van töltve, vagy kikerült a forgatókönyvből.

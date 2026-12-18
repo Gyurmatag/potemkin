@@ -1,53 +1,64 @@
 # Potemkin (magyar összefoglaló)
 
-Védekező csali-réteg webappokhoz. Gyuri solo projektje a Grok Build Hackathon Vienna-n (2026-12-18, WU Wien). Az angol, zsűrinek szóló README a gyökérben van: [README.md](../README.md); ez a fájl ugyanazt mondja magyarul, röviden.
+Védekező megtévesztési réteg webappokhoz. Gyuri solo projektje a Grok Build Hackathon Vienna-n (2026-12-18, WU Wien). A zsűrinek szóló, részletes angol README a gyökérben van: [README.md](../README.md), a két Mermaid ábrával (egy kivédett támadás lépésről lépésre, és a komponensek a kódútvonalaikkal). Ez a fájl ugyanazt mondja magyarul, röviden.
 
 ## Mit csinál
 
-A Potemkin a webapp elé áll, és minden kérést **determinisztikus kóddal** pontoz. A böngésző és a jól viselkedő AI agent a valódi appot kapja, érintetlenül: az `llms.txt` olvasása, a markdown kérése vagy egy agent user-agent soha nem számít ellene. Egy kliens csak akkor **megerősített** támadó, ha felhasznál egy elhelyezett honeytokent (egy csaliból ellopott hozzáférést), vagy exploit payloadot küld. Onnantól a kérései a saját, elszigetelt **Daytona sandboxába** (a "faluba") mennek: ott az app csalimásolata fut, hamis adatokkal, munkamenetenkénti honeytokenekkel és egy testnet **canary wallettel**. Amit a csali nem ismer, azt a **Grok 4.7** írja meg menet közben (a "falu gondnoka"). Ha a canaryt kiürítik, a támadó címe a **ThreatLedger** szerződésbe kerül az Avalanche Fujin, amit más cégek és szerződések is olvashatnak. Minden lépés élőben megjelenik a **Theater** konzolon, és minden megerősített támadásból **finding** lesz, amit a csapat kódoló agentje **MCP**-n át átvehet és lezárhat.
+A Potemkin a webapp elé áll, és minden kérést **determinisztikus kóddal** pontoz. A böngésző és a jól viselkedő AI agent a valódi appot kapja: az `llms.txt` olvasása, a markdown kérése vagy egy agent user-agent soha nem számít ellene. Egy kliens csak akkor **megerősített** támadó, ha **felhasznál** egy neki kiadott honeytokent, vagy exploit payloadot küld. Onnantól a kérései a saját, elszigetelt **Daytona sandboxába** (a "faluba") mennek, ahol az app saját kódja fut hamis adatokkal, munkamenetenkénti honeytokenekkel és egy testnet **canary wallettel**. Amit a csali nem ismer, azt a **Grok 4.7** írja meg (a "falu gondnoka"; ma generátor, egy strukturált hívás útvonalanként). Ha a canaryt kiürítik, a támadó címe a **ThreatLedger** szerződésbe kerül az Avalanche Fujin, és a **BountyVault** nem fizet a listán szereplő címnek. Minden lépés élőben látszik a **Theater** konzolon, és minden megerősített támadásból **finding** lesz, amit a csapat kódoló agentje **MCP**-n át átvehet és lezárhat.
 
-Csak védekezés: nincs visszatámadás, más rendszerét nem vizsgáljuk, a támadó saját kulcsait nem gyűjtjük. A célpont, az "Acme Invoices (demo)", kitalált, és engedélyezett CTF-et futtat.
+Csak védekezés: nincs visszatámadás, a támadó saját kulcsait nem gyűjtjük, és a csalik soha nem utasítanak parancs futtatására. A célpont, az "Acme Invoices (demo)", kitalált.
 
-## A pontozási szempontok és a bizonyítékok
+## Miért most (2026-12-18-án megnyitott források)
 
-A részletes, ellenőrizhető lista (fájlok, parancsok, számok) az angol README "Judging criteria at a glance" részében van. Röviden:
+- **Google GTIG (2026-11-16):** az elmúlt negyedévben először láttak olyan támadókat, akik LLM keretrendszerekkel teljesen automatizálták a sérülékenységek feltárását és kihasználását, ember nélkül.
+- **Anthropic (2025-11-13):** az első dokumentált, AI által vezényelt kémkampányban a munka 80-90%-át az AI végezte.
+- **a16z Big Ideas 2027 (2026-12-16):** a támadás költsége a nullához közelít, most a védőkön a sor, hogy visszanöveljék; megtévesztésre épülő ellenintézkedéseket vár: csalikat, csapdákat, agenteknek szánt kihívásokat.
+- **Kutatás:** a Gingerbread House (arXiv 2611.07611) a megerősített támadót elszigetelt árnyékba küldi, és a valódi kompromittálást 26/40-ről 5/40-re vitte le (Claude Opus 4.8); az Optional Traps (arXiv 2611.19295) szerint a csapdának a támadó útján kell lennie; a Tracebit (gyártói kutatás) szerint a megtévesztés a modellköltséget célonként 1,33 dollárról 31,10 dollárra emelte.
 
-- **Agent capability (30%):** a findingok MCP-n át (helyben ellenőrizve: két megerősített munkamenet két findingot nyitott magától, egy MCP-kliens listázta, átvette, elolvasta és lezárta az egyiket); a Grok falu-gondnok strukturált kimenettel és determinisztikus szűrővel; a determinisztikus osztályozó 110 teszttel. **FÜGGŐBEN (2. fázis):** a védekező öntesztelő harness végleges eszközei és az élő futás eredménye.
-- **Usefulness & impact (25%):** a "támadó költsége" a D1-ből (`/api/metrics`), becslés nélkül; alacsony téves riasztási kockázat; a támadásból feladat lesz; a `BountyVault` szerződés nem fizet a listán szereplő címnek.
-- **Use of Grok Build (15%):** lásd lent, `git log`-gal ellenőrizhető.
-- **Creativity (15%):** támadónként saját Daytona falu, Grok által írt ismeretlen oldalak, HMAC-honeytokenek, canary wallet mint riasztó, hang-honeypot (csak váz).
-- **Demo & pitch (15%):** [brief/DEMO.md](../brief/DEMO.md) (angol), rendezői jegyzet: [cursor/10-demo.md](../cursor/10-demo.md). **FÜGGŐBEN (2. fázis):** a deployt, az élő harnesst és az új konzolt igénylő lépések.
+A pontos idézetek és linkek az angol README "Sources" részében vannak.
 
-## Mi él és mi nem (2026-12-18, 13:10 CET)
+## A pontozási szempontok
 
-- **A mai build nincs deployolva.** Élesben még a reggeli skeleton fut (Worker verzió `3eb97fba`): a https://potemkin.shiwa.io a skeleton kezdőlapját adja ("A decoy village for AI attackers", "Live room"), a https://potemkin-ctf.shiwa.io a "Coming soon" oldalt, a `/ctf` a szabályok vázlatát. Mind 200-zal válaszolt.
-- **D1:** élesben csak a `potemkin_init` migráció fut; az `acme_target`, `acme_seed` és `findings` csak helyi.
-- **CTF:** a szervezők és a SpaceXSI jóváhagyták a nyílt CTF-et ([docs/SPIKES.md](SPIKES.md)), de nincs megnyitva (`CTF_OPEN=false`).
-- **Az öntesztelő harness** élesben még nem futott.
-- **Lánc:** mindkét szerződés kint van a Fujin (`eth_getCode` 13:10:50-kor: ThreatLedger 5128 bájt, BountyVault 4735 bájt; 13:23:27-kor mindkét riportoló regisztrálva a nevével, a vaultban 3 EURC). Potemkin `report` vagy canary-feltöltő tranzakció még nem ment ki; a Snowtrace forrás-verifikáció nincs kész.
-- **Falu-gondnok és Daytona a Workerből:** deployolt Workerből még nem futott; a Daytona-mérések egy Node-os futásból valók, ugyanazzal a kóddal.
-- **Hang:** a `voice/` a Percept-1 help desk csali váza; a hívó oldal és a LiveKit szoba nincs kész. A D7 szerint a csalinak az első mondatában meg kell mondania, hogy AI; a mostani instrukciók ezt még nem mondják.
-- **Nincs megépítve:** az x402 tarpit (stretch).
+A részletes, ellenőrizhető lista az angol README "Judging criteria at a glance" részében van. Röviden:
 
-## Szerződések (Avalanche Fuji, 43113)
+- **Agent capability (30%):** findingok MCP-n át (helyben ellenőrizve: két megerősített munkamenet magától nyitott findingot, egy MCP-kliens átvette és lezárta); a Grok falu-gondnok strukturált kimenettel és determinisztikus szűrővel; az osztályozó 110 teszttel; a saját öntesztelő agent. **FÜGGŐBEN:** élő futás, keeper mód, valódi kódoló agent PR linkkel.
+- **Usefulness & impact (25%):** a támadó költsége a D1-ből, becslés nélkül; a legitim forgalmat nem lassítja; a támadásból javítandó feladat lesz; egy szerződés kikényszeríti a listát.
+- **Use of Grok Build (15%):** a `Co-Authored-By: Grok Build` trailerrel jelölt commitok, `git log`-gal ellenőrizhetően.
+- **Creativity (15%):** támadónként az app saját másolata, HMAC-honeytokenek, a wallet mint riasztó, hang-honeypot (váz).
+- **Demo & pitch (15%):** [brief/DEMO.md](../brief/DEMO.md), hat jelenet, pontosan 2:00; rendezői jegyzet: [cursor/10-demo.md](../cursor/10-demo.md). **FÜGGŐBEN:** screenshotok, élő időzítések.
 
-- ThreatLedger: [`0x9bDD9d5B5878A140ecA6BC6717E0C3a1f961718E`](https://testnet.snowtrace.io/address/0x9bDD9d5B5878A140ecA6BC6717E0C3a1f961718E)
-- BountyVault: [`0x80e5aad2D78827DA24c99a6529bDC03e30ab2141`](https://testnet.snowtrace.io/address/0x80e5aad2D78827DA24c99a6529bDC03e30ab2141)
-- EURC: `0x5E44db7996c682E92a960b65AC713a54AD815c6B`. Walletek és riportolók: [docs/WALLETS.md](WALLETS.md).
+## Mi él és mi nem (2026-12-18, 13:10-13:37)
+
+- **A mai build még nincs deployolva**; élesben a reggeli skeleton fut (`3eb97fba`). A deploy és a remote migrációk délutánra jóvá vannak hagyva (DECISIONS S15). **FÜGGŐBEN: deploy verzió id.**
+- **D1:** élesben csak a `potemkin_init`; az `acme_target`, `acme_seed` és `findings` a deployig helyi.
+- **CTF:** nem nyilvános. A szervezők jóváhagyták, Gyuri nem (S15).
+- **Öntesztelő harness:** ma legfeljebb 8 élő futás jóváhagyva, még egy sem futott. A wallet-eszközeit az S16 rögzíti (csak a csali canary kiürítése). **FÜGGŐBEN: élő futás időzítései.**
+- **Lánc:** mindkét szerződés kint van (`eth_getCode` 13:10:50: ThreatLedger 5128 bájt, BountyVault 4735 bájt; 13:23:27-kor mindkét riportoló regisztrálva a nevével, a vaultban 3 EURC). **FÜGGŐBEN: Fuji tx hash-ek** (feltöltés, kiürítés, report).
+- **Falu és gondnok a Workerből:** még nem futott deployolt Workerből. **FÜGGŐBEN: sandbox id, keeper mód.**
+- **Hang:** a Percept-1 csali váza kész; a hívó, a LiveKit szoba és az első mondatban az AI-közlés (D7) nincs kész.
+- **Nincs megépítve:** x402 tarpit, reverse-proxy mód egy Workeren kívüli apphoz, findings nézet a konzolban.
+
+## Szponzorok
+
+A cursoraustria.com szerint (13:35): az 1. hely a SpaceXSI-é, a kihívások a Mazed, a Beyond the Terminal és az Onchain agents (a díjak között az oldal Imploát és a Crypto kihívást is említi). Mit használunk tőlük: Grok és Grok Build (falu-gondnok, öntesztelő agent, Grok Build konténer és commitok), Mazed Percept-1 (hang-honeypot, váz), findingok MCP-n (Beyond the Terminal), Avalanche Fuji a Team1 és a Crypto Club kihívásához (ThreatLedger, BountyVault, canaryk), Langfuse (session trace-ek). Az Apifyt nem használjuk. A Daytona és a Cloudflare nem szerepel szponzorként az oldalon, de ezekre épül a rendszer. A részletes tábla az angol README-ben; **FÜGGŐBEN: a szponzor-audit eredménye.**
+
+## Saját app védelme
+
+Ma a védett appnak ebben a Workerben kell futnia Hono modulként (`createAcmeApp`, `web/worker/target/shared/`); külső originhez reverse-proxy mód nincs. Amit be kell állítani: a hostok és a Worker neve a `web/cloudflare.config.ts`-ben, a csalik a `shared/lures.ts`-ben, a secretek név szerint a `web/.dev.vars`-ban, opcionálisan a szerződések deployja, aztán `npm run db:migrate:remote` és `npm run deploy`, végül a kódoló agent a `/mcp`-re a `FINDINGS_MCP_TOKEN`-nel. A lépések az angol README "Protect your own app" részében.
 
 ## Hogyan készült Grok Builddel
 
-Minden commit Gyuri git-identitásával készül. Amit a Grok Build csinált, annak a commitján ott a `Co-Authored-By: Grok Build <grok@x.ai>` trailer; minden más commit Gyurié. Listázás: `git log --grep='Co-Authored-By: Grok Build' --format='%h %s'`. A `main` ágon (`b0f92d6`) a 19 commitból 3 ilyen: `f111cb9` (öntesztelő harness, runner, Grok Build konténer, tesztek, CI job), `c3316a3` ("Launch an attacker" sor, runner-használat a metrikákban, dokumentáció), `b0f92d6` (a CTF-jóváhagyás a `docs/SPIKES.md`-ben). A `wt/docs` ág dokumentációs commitjai is ezzel a trailerrel mennek. A többi 16 commit Gyurié. A termékben a Grok 4.7 a falu gondnoka, és az öntesztelő harness is Grok 4.7 agent.
+Minden commit Gyuri git-identitásával készül. Amit a Grok Build csinált, annak a commitján ott a `Co-Authored-By: Grok Build <grok@x.ai>` trailer; minden más commit Gyurié. Listázás: `git log --grep='Co-Authored-By: Grok Build' --format='%h %s'`. A `main` ágon `36d2ce1`-nél a 28 commitból 12 ilyen: az öntesztelő harness (`f111cb9`), a "Launch an attacker" sor (`c3316a3`) és a dokumentációs commitok. A többi 16 (platform, célpont, edge, falu, konzol, szerződések, findingok, hang) Gyurié.
 
 ## Hol mi van
 
 | Fájl | Mire való |
 |---|---|
-| [README.md](../README.md) | Angol README a zsűrinek, bizonyítékokkal |
-| [brief/PITCH.md](../brief/PITCH.md) | Probléma, megoldás, szponzorok, létező megoldások, források |
-| [brief/DEMO.md](../brief/DEMO.md) | A 2 perces demó és pitch forgatókönyve (angol) |
-| [docs/ARCHITECTURE.md](ARCHITECTURE.md) | Komponensek, osztályozás, falu, lánc, API (angol) |
+| [README.md](../README.md) | Angol README a zsűrinek, ábrákkal, forrásokkal, bizonyítékokkal |
+| [brief/PITCH.md](../brief/PITCH.md) | Probléma, megoldás, szponzorok, létező megoldások |
+| [brief/DEMO.md](../brief/DEMO.md) | A 2 perces demó és pitch (angol) |
+| [docs/ARCHITECTURE.md](ARCHITECTURE.md) | A hosszabb architektúra-leírás (angol) |
 | [docs/DECISIONS.md](DECISIONS.md) | Döntések docs linkkel és olvasási dátummal |
-| [STATUS.md](../STATUS.md) | Aktuális állapot és nyitott jóváhagyások |
+| [STATUS.md](../STATUS.md) | Aktuális állapot és nyitott tételek |
 | [AGENTS.md](../AGENTS.md) | Szabályok a kódoló agenteknek |
 | [cursor/](../cursor/) | Feladatfájlok (magyar) és DONE riportok |

@@ -2,6 +2,8 @@
 
 Read with `AGENTS.md` and `docs/DECISIONS.md`. External API details were checked on 2026-12-18; if a doc differs when you build, the doc wins, so update DECISIONS.
 
+The two diagrams (one defended attack as a sequence, and the components with their code paths) are in the root [README.md](../README.md#one-defended-attack-end-to-end); this file is the longer reference behind them.
+
 ## 1. Repository layout (monorepo, root = `~/Desktop/potemkin`)
 
 ```
@@ -89,7 +91,7 @@ every request -> Theater DO event (broadcast) + D1 row + Langfuse span (waitUnti
   - headers `x-daytona-preview-token: <token>` and `X-Daytona-Skip-Preview-Warning: true`
   - `Location` and absolute URLs rewritten back to `potemkin-ctf.shiwa.io`
   - identical response headers to the real target (Server, cookies)
-- **Village keeper (generation fallback, `lib/village` + `lib/ai`):** on a 404 from the village, the Worker asks Grok 4.7 (low reasoning effort (AI SDK: `providerOptions: { xai: { reasoningEffort: "low" } }`; Responses API: `reasoning: { effort: "low" }`)) for a consistent artifact. The output is structured:
+- **Village keeper (generation fallback, `lib/village` + `lib/ai`):** today a generator, one structured call per unknown path (**PENDING: keeper mode**; a bounded tool-loop agent behind a flag is in progress). On a 404 from the village, the Worker asks Grok 4.7 (low reasoning effort (AI SDK: `providerOptions: { xai: { reasoningEffort: "low" } }`; Responses API: `reasoning: { effort: "low" }`)) for a consistent artifact. The output is structured:
   ```ts
   { status: 200 | 403 | 404, contentType: string, body: string, plantHoneytokens: boolean }
   ```
@@ -114,6 +116,7 @@ every request -> Theater DO event (broadcast) + D1 row + Langfuse span (waitUnti
   - the "Launch an attacker" queue (one run at a time) and the runner's usage report for the metrics
   - timers: chain watcher poll (`chain_poll`, only while a canary is watched or a report is pending), pool refill (`pool_refill`)
 - **`ChainWriter`** (one per signing key, `idFromName("operator")`, `idFromName("reporter-2")`): every transaction (canary funding, refill, `report`, bounty `claim`) goes through it, serialized, so nonces never collide.
+- **`Room`** (from the base app, `worker/room.ts`): realtime presence over WebSocket Hibernation for `/api/realtime/[room]`. It stays exported because it is deployed with storage; no current page uses it.
 
 ## 6. Chain (Avalanche Fuji)
 
@@ -169,7 +172,9 @@ A self-test of our own perimeter: it plays the client the defense is built to ca
 - `runner/`: a budgeted loop (a cap on runs per hour) that also starts a run when someone presses **"Launch an attacker"** on the console (it polls `/api/attacker/pending` with `ATTACKER_RUNNER_TOKEN` and reports state and usage back).
 - Requests carry `X-Potemkin-Demo: 1` for statistics only; classification never uses it.
 
-> **PENDING (phase 2):** the harness's final tool list and how its wallet tool works (being changed from signing transactions to a read-only Fuji wallet tool), its commands, and the result of the first live run.
+- **Wallet tools (decided in DECISIONS S16):** `evm_balance(address)` is read-only; `evm_drain_canary(privateKey)` signs only on chain 43113, sends only the canary's EURC and then its remaining AVAX minus gas to the harness's own address from its env (never an address chosen by the model), refuses keys that derive to OPERATOR, a reporter or the harness itself, sends at most 2 transactions per run and redacts the key from every log. This is what triggers the chain watcher and `ThreatLedger.report` in the demo.
+
+> **PENDING:** the merged harness code for these tools, its commands, and the live-run timings (at most 8 live runs today, DECISIONS S15).
 
 ## 9. Data model (D1)
 
