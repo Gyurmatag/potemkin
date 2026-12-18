@@ -30,7 +30,7 @@ export function CallList({
               onClick={() => onSelect(thread.callId)}
               className={cn(
                 "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-[background-color,box-shadow,transform] duration-150 ease-apple outline-none hover:bg-veil focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.985] active:duration-100",
-                selected && "bg-brand-tint shadow-[inset_0_0_0_1px_rgba(110,123,255,0.35)] hover:bg-brand-tint",
+                selected && "bg-brand-tint shadow-[inset_0_0_0_1px_var(--line-strong)] hover:bg-brand-tint",
               )}
             >
               <span className="flex min-w-0 items-center gap-2 text-sm">

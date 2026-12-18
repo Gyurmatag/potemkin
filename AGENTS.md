@@ -52,10 +52,10 @@ Run these from `web/` unless noted.
 - oxlint + tsc are the gates. `components/ui/` is shadcn registry code.
 - Bindings via `import { env, exports, waitUntil } from "cloudflare:workers"`.
 - Every external call has a timeout, a zod-typed result and a Langfuse span.
-- **Design:** tokens in `app/tokens.css`; foundations from the `apple-design` skill. The console is dark ("Night shift at the perimeter"): solid strokes mean real, dashed strokes mean a front. One meaning per status colour, WCAG AA contrast. The Acme target keeps its own plain SaaS look, untouched.
+- **Design:** tokens in `app/tokens.css`; foundations from the `apple-design` skill. The console is light and product-grade (warm white paper, near-black ink, black pill actions, large light headings; DECISIONS S24): solid strokes mean real, dashed strokes mean a front. One meaning per status colour, WCAG AA contrast. The Acme target keeps its own plain SaaS look, untouched.
 - **Forbidden in the UI:**
   - coloured left stripes
-  - glitch effects, scanlines, terminal green (dark glass is fine)
+  - glitch effects, scanlines, terminal green
   - countdowns
   - slogans
   - eyebrow labels

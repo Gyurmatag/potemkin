@@ -50,9 +50,9 @@ const NODE: Record<Tone, string> = {
   neutral: "bg-faint",
   ok: "bg-ok",
   warn: "bg-warn",
-  bad: "bg-bad shadow-[0_0_0_3px_rgba(255,77,109,0.2)]",
+  bad: "bg-bad shadow-[0_0_0_3px_rgba(217,45,32,0.2)]",
   decoy: "bg-canvas shadow-[inset_0_0_0_1.5px_var(--decoy)]",
-  hot: "bg-decoy-hot shadow-[0_0_0_3px_rgba(255,79,216,0.2)]",
+  hot: "bg-decoy-hot shadow-[0_0_0_3px_rgba(193,21,116,0.2)]",
   chain: "bg-chain",
 };
 
@@ -224,7 +224,7 @@ export function TimelineRow({ item }: { item: TimelineItem }) {
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             {item.txHash ? <ChainChip hash={item.txHash} label="tx" /> : null}
             {reverted ? (
-              <span className="inline-flex h-5 items-center rounded-[5px] bg-chain-tint px-1.5 font-mono text-[0.6875rem] text-chain shadow-[inset_0_0_0_1px_rgba(62,232,255,0.22)]">
+              <span className="inline-flex h-5 items-center rounded-[5px] bg-chain-tint px-1.5 font-mono text-[0.6875rem] text-chain shadow-[inset_0_0_0_1px_rgba(2,106,162,0.22)]">
                 revert ReportedAttacker()
               </span>
             ) : null}

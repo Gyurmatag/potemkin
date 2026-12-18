@@ -4,14 +4,16 @@
 @import "./tokens.css";
 
 /*
- * Dark only ("Night shift at the perimeter", 2026-12-18): one tested theme for the projector and the
- * phone. Materials, background, motion and the accessibility overrides live here; values in tokens.css.
+ * Light only (2026-12-18 15:30): one tested theme for the projector, the laptop and the phone.
+ * Materials, background, motion and the accessibility overrides live here; values in tokens.css.
  */
 
 @theme inline {
   --font-sans: var(--font-system);
-  --font-heading: var(--font-system);
+  --font-heading: var(--font-display);
+  --font-display: var(--font-display);
   --font-mono: var(--font-system-mono);
+  --font-serif: var(--font-serif);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -83,6 +85,8 @@
   --color-canvas: var(--canvas);
   --color-solid: var(--solid);
   --color-solid-2: var(--solid-2);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -104,6 +108,7 @@
   html {
     @apply font-sans antialiased;
     background-color: var(--canvas);
+    color-scheme: light;
     text-rendering: optimizeLegibility;
     font-optical-sizing: auto;
     -webkit-tap-highlight-color: transparent;
@@ -111,34 +116,8 @@
   body {
     @apply text-foreground;
     margin: 0;
-    background: transparent;
-    letter-spacing: -0.005em;
-  }
-  /*
-   * The night sky behind every screen: static, never animated. A faint 48 px survey grid that fades
-   * toward the edges, and two low glows (indigo top left, violet bottom right).
-   */
-  body::before,
-  body::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-  }
-  body::before {
-    background:
-      radial-gradient(60rem 40rem at 8% -10%, rgba(110, 123, 255, 0.1), transparent 60%),
-      radial-gradient(56rem 40rem at 105% 110%, rgba(199, 125, 255, 0.07), transparent 60%),
-      linear-gradient(180deg, var(--canvas) 0%, var(--canvas-2) 100%);
-  }
-  body::after {
-    background-image:
-      linear-gradient(to right, rgba(148, 163, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(148, 163, 255, 0.035) 1px, transparent 1px);
-    background-size: 48px 48px;
-    background-position: center top;
-    mask-image: radial-gradient(ellipse 75% 65% at 50% 30%, #000 0%, transparent 100%);
+    letter-spacing: -0.006em;
+    background: var(--canvas);
   }
   h1,
   h2,
@@ -149,7 +128,7 @@
     color: inherit;
   }
   ::selection {
-    background: var(--brand-tint);
+    background: rgba(12, 10, 9, 0.12);
     color: var(--ink);
   }
   :focus-visible {
@@ -169,32 +148,83 @@
    */
   .glass {
     background-color: var(--glass);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    backdrop-filter: blur(18px) saturate(140%);
     border: 1px solid var(--line);
     box-shadow: var(--shadow-card);
   }
 
-  /* Floating chrome (the sticky header): darker, thicker material; content scrolls underneath. */
+  /* Floating chrome (the sticky header): white, frosted; content scrolls underneath. */
   .glass-chrome {
     background-color: var(--glass-chrome);
     -webkit-backdrop-filter: blur(20px) saturate(150%);
     backdrop-filter: blur(20px) saturate(150%);
   }
 
-  /*
-   * The hero frame: a 1 px gradient border (brand to decoy) by the background-clip technique. The
-   * fill is solid, so the gradient never shows through translucency.
-   */
+  /* The hero frame: a white sheet on paper, hairline edge, a soft lift. */
   .hero-frame {
-    border: 1px solid transparent;
-    background:
-      radial-gradient(36rem 18rem at 0% 0%, rgba(110, 123, 255, 0.09), transparent 70%) padding-box,
-      linear-gradient(var(--solid), var(--solid)) padding-box,
-      linear-gradient(135deg, rgba(110, 123, 255, 0.7) 0%, rgba(140, 124, 255, 0.28) 50%, rgba(199, 125, 255, 0.6) 100%) border-box;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-raised);
+  }
+
+  /* Paper: the warm grey section surface the white sheets sit on. */
+  .paper {
+    background-color: var(--paper);
+  }
+
+  /* Display type: large, light, tight. */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    color: var(--ink);
+  }
+
+  /*
+   * The orbs: soft gradient spheres with a gentle inner light, the one decorative element. Static
+   * (reduced motion keeps them still anyway); they never carry meaning on their own.
+   */
+  .orb {
+    border-radius: 9999px;
     box-shadow:
-      inset 0 1px 0 var(--highlight),
-      0 12px 32px -16px rgba(0, 0, 0, 0.7);
+      inset -18px -24px 48px rgba(0, 0, 0, 0.12),
+      inset 14px 18px 36px rgba(255, 255, 255, 0.55),
+      0 30px 60px -30px rgba(28, 25, 23, 0.35);
+  }
+  .orb-real {
+    background: var(--orb-real);
+  }
+  .orb-village {
+    background: var(--orb-village);
+  }
+  .orb-chain {
+    background: var(--orb-chain);
+  }
+
+  /*
+   * The facade orb: Potemkin's own twist on the sphere. A dashed contour sits behind it, offset up and
+   * to the right, the depth that is not there (the same idea as the mark). Only decoy things get it.
+   */
+  .orb-front {
+    position: relative;
+    isolation: isolate;
+  }
+  .orb-front::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    border: 1.5px dashed var(--front-line);
+    transform: translate(9%, -9%);
+  }
+
+  /* The accent face: one word in a headline, set in the system serif, upright. */
+  .accent-serif {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.02em;
   }
 
   /*
@@ -217,13 +247,13 @@
    */
   .stage {
     border: 1px dashed var(--front-line);
-    background-color: rgba(199, 125, 255, 0.045);
-    background-image: repeating-linear-gradient(135deg, rgba(199, 125, 255, 0.07) 0 1px, transparent 1px 7px);
+    background-color: rgba(105, 39, 218, 0.03);
+    background-image: repeating-linear-gradient(135deg, rgba(105, 39, 218, 0.06) 0 1px, transparent 1px 7px);
   }
   .stage-soft {
     border: 1px dashed var(--front-line-soft);
-    background-color: rgba(199, 125, 255, 0.035);
-    background-image: repeating-linear-gradient(135deg, rgba(199, 125, 255, 0.05) 0 1px, transparent 1px 7px);
+    background-color: rgba(105, 39, 218, 0.025);
+    background-image: repeating-linear-gradient(135deg, rgba(105, 39, 218, 0.045) 0 1px, transparent 1px 7px);
   }
 
   /* A term with a plain-language definition on hover or focus (components/term.tsx). */
@@ -248,7 +278,7 @@
     height: 0.5rem;
     border-radius: 9999px;
     background: var(--ok);
-    box-shadow: 0 0 10px var(--ok-glow);
+    box-shadow: 0 0 0 3px var(--ok-tint);
   }
   .live-dot[data-live="true"]::after {
     content: "";
@@ -260,7 +290,7 @@
   }
   .live-dot[data-live="false"] {
     background: var(--warn);
-    box-shadow: 0 0 10px var(--warn-glow);
+    box-shadow: 0 0 0 3px var(--warn-tint);
   }
 }
 

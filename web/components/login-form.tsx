@@ -19,7 +19,7 @@ export function LoginForm({ next }: { next?: string }) {
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5"
       onSubmit={async (event) => {
         event.preventDefault();
         setPending(true);
@@ -43,7 +43,9 @@ export function LoginForm({ next }: { next?: string }) {
       }}
     >
       <div className="flex flex-col gap-2">
-        <Label htmlFor="passcode">Passcode</Label>
+        <Label htmlFor="passcode" className="text-[0.875rem] font-medium text-ink">
+          Access code
+        </Label>
         <Input
           id="passcode"
           type="password"
@@ -52,7 +54,7 @@ export function LoginForm({ next }: { next?: string }) {
           onChange={(event) => setPasscode(event.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "passcode-error" : undefined}
-          className="h-10 rounded-md font-mono tracking-[0.08em]"
+          className="h-12 rounded-[14px] px-4 font-mono text-base tracking-[0.08em]"
           required
         />
         {error ? (
@@ -61,8 +63,8 @@ export function LoginForm({ next }: { next?: string }) {
           </p>
         ) : null}
       </div>
-      <Button type="submit" size="lg" className="h-10 rounded-md" disabled={pending || passcode.length === 0}>
-        {pending ? "Signing in…" : "Sign in"}
+      <Button type="submit" size="lg" className="h-12 text-base" disabled={pending || passcode.length === 0}>
+        {pending ? "Logging in…" : "Log in"}
       </Button>
     </form>
   );

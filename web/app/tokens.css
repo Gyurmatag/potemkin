@@ -1,71 +1,71 @@
 /*
- * Potemkin console tokens: "Night shift at the perimeter" (Gyuri's direction, 2026-12-18).
- * A security operations theater at night: the real system is calm steel, the village (deception)
- * glows violet, threats burn red, the chain is electric cyan. Dark only. The shadcn names below
- * feed every shadcn/ui component through app/globals.css.
+ * Potemkin tokens: light, quiet, product-grade (Gyuri's direction, 2026-12-18 15:30, replacing the
+ * dark "Night shift" theme). Warm white paper, near-black ink, black pill actions, generous radii.
+ * The shadcn names below feed every shadcn/ui component through app/globals.css.
  *
  * One colour = one meaning, everywhere, never decoration:
  *   ok    real system untouched / normal traffic       warn   suspect
  *   bad   confirmed attacker / canary fired            decoy  inside the village (the facade)
  *   decoy-hot  only "generated now"                    chain  on-chain event (Snowtrace)
- *   brand Potemkin itself: navigation, the primary action, focus
- * Each status has a tint (~12% alpha, chip and row backgrounds) and a glow (~35% alpha, sparingly).
+ *   brand Potemkin itself: navigation, the primary action, focus (near-black, not a hue)
+ * Each status has a tint (~8% alpha, chip and row backgrounds) and a glow (used sparingly).
  *
- * WCAG 2.2 contrast, measured on the canvas / glass composite (#0F1425) / solid surface:
- *   ink 16.9 / 15.6 / 15.2, muted 8.0 / 7.4 / 7.2, faint 5.6 / 5.1 / 5.0, brand 5.6 / 5.2 / 5.0,
- *   ok 12.1 / 11.2, warn 11.3 / 10.4, bad 6.2 / 5.7, decoy 7.4 / 6.8, decoy-hot 7.0 / 6.4,
- *   chain 13.4 / 12.4; each status on its own tint >= 5.0; white on the primary fill >= 4.5.
- *   (faint was #6B7499 in the brief: 3.9 on solid, so it is lifted to #7C86AD.)
+ * WCAG 2.2 contrast on white / on the warm surface (#F5F3F1), computed 2026-12-18:
+ *   ink 19.8 / 17.8, ink-2 15.2 / 13.7, muted 7.6 / 6.9, faint 5.3 / 4.8,
+ *   ok 5.7 / 5.1, warn 5.4 / 4.9, bad 5.5 / 5.0, decoy 7.2 / 6.5, decoy-hot 5.8 / 5.2, chain 5.9 / 5.3;
+ *   white on the primary fill 19.8. Every pair passes AA for body text (4.5).
  */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* canvas and materials */
-  --canvas: #070912;
-  --canvas-2: #0b0f1c;
-  --glass: rgba(20, 26, 48, 0.62);
-  --glass-chrome: rgba(7, 9, 18, 0.6);
-  --solid: #111729;
-  --solid-2: #161d33;
-  --line: rgba(148, 163, 255, 0.14);
-  --line-strong: rgba(148, 163, 255, 0.28);
-  --highlight: rgba(255, 255, 255, 0.06);
-  --veil: rgba(148, 163, 255, 0.06);
-  --veil-2: rgba(148, 163, 255, 0.1);
+  --canvas: #ffffff;
+  --canvas-2: #fcfbfa;
+  --glass: #ffffff;
+  --glass-chrome: rgba(255, 255, 255, 0.82);
+  --solid: #ffffff;
+  --solid-2: #f5f3f1;
+  --paper: #f5f3f1;
+  --paper-2: #efece9;
+  --line: rgba(28, 25, 23, 0.09);
+  --line-strong: rgba(28, 25, 23, 0.16);
+  --highlight: rgba(255, 255, 255, 0.9);
+  --veil: rgba(28, 25, 23, 0.035);
+  --veil-2: rgba(28, 25, 23, 0.06);
 
   /* ink */
-  --ink: #e8ecff;
-  --ink-2: #c9cfee;
-  --muted-ink: #9aa3c7;
-  --faint: #7c86ad;
+  --ink: #0c0a09;
+  --ink-2: #292524;
+  --muted-ink: #57534e;
+  --faint: #6f6a65;
 
-  /* brand: electric Potemkin indigo */
-  --brand: #6e7bff;
-  --brand-ink: #a3abff;
-  --brand-fill: #535eee;
-  --brand-tint: rgba(110, 123, 255, 0.14);
-  --brand-glow: rgba(110, 123, 255, 0.35);
+  /* brand: Potemkin is black ink on paper */
+  --brand: #0c0a09;
+  --brand-ink: #0c0a09;
+  --brand-fill: #0c0a09;
+  --brand-tint: rgba(12, 10, 9, 0.05);
+  --brand-glow: rgba(12, 10, 9, 0.12);
 
   /* status, one meaning each */
-  --ok: #2ee59d;
-  --ok-tint: rgba(46, 229, 157, 0.12);
-  --ok-glow: rgba(46, 229, 157, 0.35);
-  --warn: #ffb547;
-  --warn-tint: rgba(255, 181, 71, 0.12);
-  --warn-glow: rgba(255, 181, 71, 0.35);
-  --bad: #ff4d6d;
-  --bad-tint: rgba(255, 77, 109, 0.12);
-  --bad-glow: rgba(255, 77, 109, 0.35);
-  --decoy: #c77dff;
-  --decoy-tint: rgba(199, 125, 255, 0.12);
-  --decoy-glow: rgba(199, 125, 255, 0.35);
-  --decoy-hot: #ff4fd8;
-  --decoy-hot-tint: rgba(255, 79, 216, 0.14);
-  --decoy-hot-glow: rgba(255, 79, 216, 0.4);
-  --chain: #3ee8ff;
-  --chain-tint: rgba(62, 232, 255, 0.12);
-  --chain-glow: rgba(62, 232, 255, 0.35);
+  --ok: #067647;
+  --ok-tint: rgba(6, 118, 71, 0.08);
+  --ok-glow: rgba(6, 118, 71, 0.18);
+  --warn: #b54708;
+  --warn-tint: rgba(220, 104, 3, 0.1);
+  --warn-glow: rgba(220, 104, 3, 0.2);
+  --bad: #c4320a;
+  --bad-tint: rgba(217, 45, 32, 0.08);
+  --bad-glow: rgba(217, 45, 32, 0.18);
+  --decoy: #6927da;
+  --decoy-tint: rgba(105, 39, 218, 0.08);
+  --decoy-glow: rgba(105, 39, 218, 0.18);
+  --decoy-hot: #c11574;
+  --decoy-hot-tint: rgba(193, 21, 116, 0.08);
+  --decoy-hot-glow: rgba(193, 21, 116, 0.2);
+  --chain: #026aa2;
+  --chain-tint: rgba(2, 106, 162, 0.08);
+  --chain-glow: rgba(2, 106, 162, 0.18);
 
   /* older names still used by components (kept so nothing breaks) */
   --surface: var(--veil);
@@ -77,54 +77,62 @@
   --bad-50: var(--bad-tint);
   --decoy-50: var(--decoy-tint);
   --chain-50: var(--chain-tint);
-  --info: var(--brand-ink);
-  --info-50: var(--brand-tint);
+  --info: var(--chain);
+  --info-50: var(--chain-tint);
 
   /* the front: dashed strokes mark what belongs to the village (decoy), solid strokes the real system */
-  --front-line: rgba(199, 125, 255, 0.55);
-  --front-line-soft: rgba(199, 125, 255, 0.32);
+  --front-line: rgba(105, 39, 218, 0.45);
+  --front-line-soft: rgba(105, 39, 218, 0.26);
 
-  /* shadcn semantic tokens: 12 px panels, an operations console is dense, not soft */
-  --radius: 0.75rem;
+  /* the orbs: soft gradient spheres, the only decorative colour (landing and empty states) */
+  --orb-real: radial-gradient(circle at 30% 28%, #ffffff 0%, #dfe7e2 32%, #a9bfb4 62%, #7e9a8f 100%);
+  --orb-village: radial-gradient(circle at 32% 30%, #fbe8ff 0%, #d7b4ff 30%, #9a7bff 58%, #5f6bff 82%, #3d4fd6 100%);
+  --orb-chain: radial-gradient(circle at 34% 30%, #fff3e6 0%, #ffc08a 28%, #ff7a3d 58%, #e2411b 84%, #b42a12 100%);
+
+  /* shadcn semantic tokens: 16 px panels, soft and quiet */
+  --radius: 1rem;
   --background: var(--canvas);
   --foreground: var(--ink);
   --card: var(--glass);
   --card-foreground: var(--ink);
-  --popover: var(--solid);
+  --popover: #ffffff;
   --popover-foreground: var(--ink);
   --primary: var(--brand-fill);
   --primary-foreground: #ffffff;
-  --secondary: var(--veil-2);
+  --secondary: var(--paper);
   --secondary-foreground: var(--ink);
-  --muted: var(--veil);
+  --muted: var(--paper);
   --muted-foreground: var(--muted-ink);
-  --accent: var(--brand-tint);
-  --accent-foreground: var(--brand-ink);
+  --accent: var(--paper);
+  --accent-foreground: var(--ink);
   --destructive: var(--bad);
   --border: var(--line);
   --input: var(--line-strong);
-  --ring: var(--brand);
+  --ring: rgba(12, 10, 9, 0.55);
   --chart-1: var(--ok);
   --chart-2: var(--decoy);
   --chart-3: var(--warn);
   --chart-4: var(--chain);
   --chart-5: var(--bad);
-  --sidebar: var(--solid);
+  --sidebar: var(--paper);
   --sidebar-foreground: var(--ink);
   --sidebar-primary: var(--brand-fill);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: var(--brand-tint);
-  --sidebar-accent-foreground: var(--brand-ink);
+  --sidebar-accent: var(--veil-2);
+  --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--line);
-  --sidebar-ring: var(--brand);
+  --sidebar-ring: var(--ring);
 
   /* type: the platform's system faces, no web font downloads */
   --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+  --font-serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
   --font-system-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
 
-  /* depth */
-  --shadow-card: inset 0 1px 0 var(--highlight), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
-  --header-h: 3rem;
+  /* depth: hairline plus a whisper of shadow */
+  --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.04), 0 0 0 0 transparent;
+  --shadow-raised: 0 1px 2px rgba(28, 25, 23, 0.05), 0 8px 24px -12px rgba(28, 25, 23, 0.14);
+  --header-h: 4rem;
 
   /* motion: critically damped, no overshoot */
   --ease-out-apple: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -136,12 +144,12 @@
 /* More contrast: defined borders, brighter secondary text, no glows. */
 @media (prefers-contrast: more) {
   :root {
-    --line: rgba(148, 163, 255, 0.34);
-    --line-strong: rgba(148, 163, 255, 0.5);
-    --front-line: rgba(199, 125, 255, 0.85);
-    --front-line-soft: rgba(199, 125, 255, 0.6);
-    --muted-ink: #b4bbdb;
-    --faint: #9aa3c7;
+    --line: rgba(28, 25, 23, 0.28);
+    --line-strong: rgba(28, 25, 23, 0.45);
+    --front-line: rgba(105, 39, 218, 0.85);
+    --front-line-soft: rgba(105, 39, 218, 0.6);
+    --muted-ink: #3d3935;
+    --faint: #4f4a45;
     --brand-glow: transparent;
     --ok-glow: transparent;
     --warn-glow: transparent;
@@ -156,6 +164,6 @@
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass: var(--solid);
-    --glass-chrome: var(--canvas-2);
+    --glass-chrome: #ffffff;
   }
 }

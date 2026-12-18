@@ -15,13 +15,13 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="flex min-w-0 flex-col gap-1">
+    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pb-2">
+      <div className="flex min-w-0 flex-col gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          <h1 className={cn("truncate text-[1.375rem] leading-7 font-semibold tracking-[-0.02em] text-ink", titleClassName)}>{title}</h1>
+          <h1 className={cn("display truncate text-[2.25rem] leading-[1.15]", titleClassName)}>{title}</h1>
           {children}
         </div>
-        {description ? <p className="max-w-3xl text-[0.8125rem] leading-5 text-muted-foreground">{description}</p> : null}
+        {description ? <p className="max-w-3xl text-[0.9375rem] leading-6 text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>

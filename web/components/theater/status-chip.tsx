@@ -9,8 +9,8 @@ import type { SessionSummary } from "@/lib/types";
  */
 const STATUS_CLASSES: Record<SessionStatus, string> = {
   normal: "bg-veil-2 text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]",
-  suspect: "bg-warn-tint text-warn shadow-[inset_0_0_0_1px_rgba(255,181,71,0.32)]",
-  confirmed: "bg-bad-tint text-bad shadow-[inset_0_0_0_1px_rgba(255,77,109,0.45)]",
+  suspect: "bg-warn-tint text-warn shadow-[inset_0_0_0_1px_rgba(220,104,3,0.32)]",
+  confirmed: "bg-bad-tint text-bad shadow-[inset_0_0_0_1px_rgba(217,45,32,0.45)]",
   village: "stage text-decoy",
 };
 
@@ -69,7 +69,7 @@ export function Pill({
         tone === "warn" && "bg-warn-tint text-warn",
         tone === "bad" && "bg-bad-tint text-bad",
         tone === "decoy" && "bg-decoy-tint text-decoy",
-        tone === "hot" && "bg-decoy-hot-tint text-decoy-hot shadow-[inset_0_0_0_1px_rgba(255,79,216,0.45)]",
+        tone === "hot" && "bg-decoy-hot-tint text-decoy-hot shadow-[inset_0_0_0_1px_rgba(193,21,116,0.45)]",
         tone === "chain" && "bg-chain-tint text-chain",
         tone === "info" && "bg-brand-tint text-brand-ink",
         tone === "neutral" && "bg-veil-2 text-muted-foreground",

@@ -257,7 +257,7 @@ function Panel({ title, description, className, children }: { title: React.React
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 pt-3 pb-6 sm:px-6">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-5 pt-8 pb-12 sm:px-8">
       <Link
         href="/"
         className="-ml-1.5 flex w-fit items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.75rem] text-muted-foreground transition-[color,background-color,transform] duration-150 ease-apple outline-none hover:bg-veil hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] active:duration-100"

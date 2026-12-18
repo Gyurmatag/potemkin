@@ -67,10 +67,10 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
   const selectedThread = selection?.kind === "call" ? (threads.find((thread) => thread.callId === selection.id) ?? null) : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 pt-4 pb-6 sm:px-6">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-[1.0625rem] font-semibold tracking-[-0.01em] text-ink">Theater</h1>
-        <p className="text-[0.8125rem] leading-5 text-muted-foreground">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-5 pt-8 pb-12 sm:px-8">
+      <div className="flex flex-col gap-2 pb-2">
+        <h1 className="display text-[2.25rem] leading-[1.15]">Theater</h1>
+        <p className="max-w-4xl text-[0.9375rem] leading-6 text-muted-foreground">
           Everyone, people and AI agents alike, gets the real app. A session that uses a <Term term="honeytoken">honeytoken</Term> or sends an exploit
           payload is moved into its own <Term term="village">village</Term>, a decoy copy, and everything it does there shows up here.
         </p>

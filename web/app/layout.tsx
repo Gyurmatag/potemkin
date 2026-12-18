@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }] },
 };
 
-export const viewport: Viewport = { themeColor: "#070912", colorScheme: "dark", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#ffffff", colorScheme: "light", width: "device-width", initialScale: 1 };
 
 /** The chain the canaries and the ThreatLedger live on (the CHAIN_ID text binding). */
 function chainId(): string | null {
@@ -34,7 +34,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <SiteHeader signedIn={signedIn} chainId={chainId()} />
             {children}
           </TheaterProvider>
-          <Toaster theme="dark" position="bottom-center" />
+          <Toaster theme="light" position="bottom-center" />
         </TooltipProvider>
       </body>
     </html>

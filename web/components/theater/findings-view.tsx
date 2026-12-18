@@ -59,7 +59,7 @@ export function FindingsView() {
   }, [findings]);
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 pt-5 pb-6 sm:px-6">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-5 pt-8 pb-12 sm:px-8">
       <PageHeader
         title="Findings"
         description="Every confirmed attack opens a finding with its evidence. The team's coding agent claims and resolves it over the findings MCP server."
@@ -147,7 +147,7 @@ function FindingRow({ finding, selected, onSelect }: { finding: FindingSummary; 
       onClick={onSelect}
       className={cn(
         "flex w-full flex-col gap-1.5 rounded-md px-2.5 py-2 text-left transition-[background-color,box-shadow,transform] duration-150 ease-apple outline-none hover:bg-veil focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.99] active:duration-100",
-        selected && "bg-brand-tint shadow-[inset_0_0_0_1px_rgba(110,123,255,0.4)] hover:bg-brand-tint",
+        selected && "bg-brand-tint shadow-[inset_0_0_0_1px_var(--line-strong)] hover:bg-brand-tint",
       )}
     >
       <span className="flex items-center justify-between gap-3">

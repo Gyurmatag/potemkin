@@ -53,7 +53,7 @@ export function LedgerView() {
   );
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 pt-5 pb-6 sm:px-6">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-5 pt-8 pb-12 sm:px-8">
       <PageHeader
         title="Ledger"
         description={

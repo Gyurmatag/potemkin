@@ -9,23 +9,23 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_0_0_1px_rgba(110,123,255,0.5)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_0_0_1px_rgba(110,123,255,0.6),0_0_28px_-2px_var(--brand-glow)]",
+          "bg-primary text-primary-foreground hover:bg-[#2a2522]",
         outline:
-          "border-line-strong bg-veil text-ink shadow-[inset_0_1px_0_var(--highlight)] hover:border-[rgba(148,163,255,0.4)] hover:bg-veil-2 aria-expanded:bg-veil-2",
+          "border-line-strong bg-white text-ink shadow-[0_1px_2px_rgba(28,25,23,0.05)] hover:bg-paper aria-expanded:bg-paper",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[rgba(148,163,255,0.16)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+          "bg-secondary text-secondary-foreground hover:bg-paper-2 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
           "text-muted-foreground hover:bg-veil-2 hover:text-ink aria-expanded:bg-veil-2 aria-expanded:text-ink",
         destructive:
-          "bg-bad-tint text-bad hover:bg-[rgba(255,77,109,0.2)] focus-visible:border-destructive/40 focus-visible:ring-destructive/30",
-        link: "text-brand-ink underline-offset-4 hover:underline",
+          "bg-bad-tint text-bad hover:bg-[rgba(217,45,32,0.14)] focus-visible:border-destructive/40 focus-visible:ring-destructive/30",
+        link: "text-ink underline underline-offset-4 decoration-line-strong hover:decoration-ink",
       },
       size: {
         default:
-          "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+          "h-9 gap-1.5 px-4 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         xs: "h-6 gap-1 rounded-full px-2.5 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7 gap-1 rounded-full px-3 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-10 gap-2 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+        lg: "h-11 gap-2 px-5 text-[0.9375rem] has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         icon: "size-8",
         "icon-xs":
           "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
