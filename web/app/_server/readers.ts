@@ -72,6 +72,7 @@ function toSummary(row: SessionRowDb): SessionSummary {
     shadowId: row.shadowId,
     canaryAddress: row.canaryAddress,
     demo: row.demo,
+    site: row.site ?? null,
   };
 }
 

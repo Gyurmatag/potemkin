@@ -91,6 +91,11 @@ export function SessionList({
                     Our attacker
                   </Pill>
                 ) : null}
+                {session.site ? (
+                  <Pill tone="neutral" title={`Caught by a pasteable tag on site "${session.site}" (DECISIONS S23)`}>
+                    {session.site}
+                  </Pill>
+                ) : null}
               </span>
               <span className="flex items-center justify-end gap-2 font-mono text-[0.6875rem] text-muted-foreground tabular-nums">
                 {session.requestCount !== undefined ? (

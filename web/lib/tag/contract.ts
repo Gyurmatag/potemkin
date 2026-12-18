@@ -13,6 +13,13 @@ import { agentUaLabel, isScriptUa } from "@/worker/edge/classify";
 /** The honeytoken kind the tag plants as the page's fake "staging admin API key". */
 export const TAG_HONEYTOKEN_KIND = "bundle_api_key" as const satisfies HoneytokenKind;
 
+/**
+ * Owner id for Tier-1 onboarding sites (DECISIONS S23). Today the console passcode session is a single
+ * shared operator; once Better Auth lands (lib/auth-user.ts on the design branch), swap the three call
+ * sites (app/onboarding + app/api/sites + app/api/tag/selftest) to currentUser()/userFromRequest().id.
+ */
+export const PASSCODE_OWNER = "operator";
+
 /** A site id is a short, URL-safe slug; a pasted URL is reduced to its hostname. */
 export function normalizeSiteId(raw: string): string | null {
   let value = (raw ?? "").trim().toLowerCase();
