@@ -1,10 +1,10 @@
 # STATUS
 
-The main agent keeps this file current. Gyuri reads it first. Last update: 2026-12-18 15:00 CET.
+The main agent keeps this file current. Gyuri reads it first. Last update: 2026-12-18 15:14 CET.
 
 ## Live
 
-- **Worker `vienna-hackathon`:** version `dadcb9f8-d249-4e53-b79b-af1fcd18fe80`, deployed 2026-12-18 14:13:35 CET from `d368d47` (`npm run deploy`, cf CLI). Rollback target: `8da6002d-78db-4a36-996e-3f76c75ffa3f` (13:33:37 CET); the morning skeleton was `3eb97fba` (11:24:56 CET).
+- **Worker `vienna-hackathon`:** version `9ec68019-c3da-43d8-8c79-2e6dda29cc0b`, deployed 2026-12-18 15:14 CET from `4320537` (`npm run deploy`, cf CLI) — adds the pluggable-local-model note to the Theater self-test panel (S22). Rollback target: `dadcb9f8-d249-4e53-b79b-af1fcd18fe80` (14:13:35 CET). Smoke after deploy: `/api/status` 200 with all 16 checks ok; target `/` 200 and `/ctf` "not open"; console `/` 307 to `/login`; `/mcp` 401 without a token.
 - **D1:** all four migrations (`potemkin_init`, `acme_target`, `acme_seed`, `findings`) are applied remotely (recorded at 13:33:06 CET); `npm run db:migrate:remote` at 14:12 found nothing left to apply.
 - **Console:** https://potemkin.shiwa.io. Smoke at 14:14-14:16 CET: anonymous `/` answers 307 to `/login`; sign-in with `CONSOLE_PASSCODE` answers 200 and `/` renders the Theater; `GET /api/status` answers 200 with all 16 checks ok (D1, R2, Session and Theater DOs, Langfuse API and OTLP, Fuji, OPERATOR AVAX and EURC, canary, REPORTER_2, ThreatLedger, BountyVault, AI Gateway with grok-4.7, Daytona, Mazed) and every secret set; `/status` 200 on the console and `vienna.shiwa.io`.
 - **MCP:** `POST /mcp` answers 401 without a token and with a wrong one.
