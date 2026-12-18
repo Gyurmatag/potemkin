@@ -28,11 +28,14 @@ A mostani magyar README a `docs/HU-README.md` lesz. Tartalma:
    - AI-közlés
    - adatkezelés
 8. **Szerződések** (`ThreatLedger`, `BountyVault`) címmel, Snowtrace linkkel, a két reporterrel.
-9. **Hogyan készült:** Grok Build párhuzamos agentekkel, a DONE fájlok.
+9. **Hogyan készült:** a Grok Build valós szerepe (a saját commitjai és amit ténylegesen épített), a DONE fájlok. Csak ami igaz.
 
 ## 3. Beadás
 
-- A beadás módja a szervezőktől. A repó publikussá tétele csak Gyuri döntése után.
+- **Hol:** https://cursoraustria.com/submit. GitHub-belépés, a csapat **publikus** repója, néhány rövid kérdés a projektről és arról, hogyan készült Grok Builddel. Csapatonként egy beadás, **18:00-ig**; célzott időpont 17:30.
+- **Demó:** vagy legfeljebb 2 perces pitch videó, vagy élő, működő demó. Terv: élő demó, plusz egy ≤2 perces tartalék videó a 17:00-s kódfagyasztás után.
+- **Pontozás** (mindegyik 1-10): Agent capability 30%, Usefulness & impact 25%, Use of Grok Build 15%, Creativity 15%, Demo & pitch 15%. Kategóriánként egy zsűrikör, aztán a döntősök élőben pitchelnek.
+- A repó publikus; létrehozás és push nem kér külön jóváhagyást (Gyuri, 2026-12-18).
 - Előtte:
   - secret scan
   - a 01 "Kész, ha" szivárgás-ellenőrzése `clean`-t ad (semmit nem ír ki)

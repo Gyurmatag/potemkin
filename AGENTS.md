@@ -80,10 +80,10 @@ Run these from `web/` unless noted.
 - **Git flow:** small working commits; subagents run in the background in isolated worktrees and commit on their branch; the main agent merges. Merge gate: `npm run check` + unit tests green; E2E checks on `main` after merge. Code freeze 17:00.
 - **Subagents cannot ask mid-run:** they return with the request; the main agent decides (or asks Gyuri) and relaunches.
 - **Pre-generated secrets** (`SESSION_SALT_SECRET`, `HONEYTOKEN_SECRET`, `REAL_FLAG`, `CONSOLE_PASSCODE`, `ATTACKER_RUNNER_TOKEN`) are already in the root `.dev.vars`; never regenerate them.
+- **GitHub:** `Gyurmatag/potemkin`, **public** (the submission needs a public repo). Creating it and pushing need no extra go (Gyuri, 2026-12-18). Before the first push: `npm run secrets:scan` clean and `docs/CTF-SOLUTION.md` not in history.
 - **Never commit** `.dev.vars`, `fuji-wallets.dev.vars`, `docs/CTF-SOLUTION.md` or any key.
 - **Ask Gyuri before:**
   - deploys, secrets and Cloudflare resource changes not described in a task
   - on-chain deployments
-  - creating the GitHub repo
   - **making the CTF public**
   - running our attacker against the live target

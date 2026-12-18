@@ -49,7 +49,7 @@ Kezdd a 01-gyel, és indítsd el a contracts és a spike subagenteket most, hát
 
 ## Ha a Grok Build kérdez
 
-- **GitHub:** `Gyurmatag/potemkin`, privát.
+- **GitHub:** `Gyurmatag/potemkin`, publikus (a beadáshoz publikus repó kell; létrehozás és push külön jóváhagyás nélkül mehet, Gyuri, 2026-12-18).
 - **Cloudflare:** cfi-ops. Domainek: `potemkin.shiwa.io` (konzol) és `potemkin-ctf.shiwa.io` (célpont).
 - **AI Gateway id:** `potemkin`.
 - **D1:** `potemkin-db`.
