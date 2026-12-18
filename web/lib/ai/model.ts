@@ -33,18 +33,23 @@ export function grokModelId(): string {
   return env.GROK_MODEL || "grok-4.7";
 }
 
-/** The Grok model for one feature (shown in the gateway log metadata). */
-export async function getGrok(options: { feature: string; route?: AiRoute }): Promise<LanguageModel> {
-  const route = options.route ?? configuredRoute();
+/**
+ * The Grok model for one feature (shown in the gateway log metadata). `apiKey` is a customer's own xAI key
+ * (bring your own key, DECISIONS S26): it always goes the "byok" way, through the gateway when the binding
+ * is there (so the call is still logged), else straight to xAI. Without it the hosted route applies.
+ */
+export async function getGrok(options: { feature: string; route?: AiRoute; apiKey?: string | null }): Promise<LanguageModel> {
+  const customerKey = options.apiKey ?? null;
+  const route = customerKey ? (env.AI ? "byok" : "direct") : (options.route ?? configuredRoute());
   if (route === "direct") {
-    return createXai({ apiKey: xaiKey("direct") })(grokModelId());
+    return createXai({ apiKey: customerKey ?? xaiKey("direct") })(grokModelId());
   }
   // Left out in LOCAL_ONLY mode (cloudflare.config.ts): no local simulator exists for it.
   if (!env.AI) throw new AiNotConfiguredError("Local mode: the AI binding is not connected.");
   if (route === "byok") {
     const gateway = env.AI.gateway(env.AI_GATEWAY_ID);
     const baseURL = `${(await gateway.getUrl("grok")).replace(/\/$/, "")}/v1`;
-    return createXai({ apiKey: xaiKey("byok"), baseURL, fetch: gatewayFetch(gateway, baseURL) })(
+    return createXai({ apiKey: customerKey ?? xaiKey("byok"), baseURL, fetch: gatewayFetch(gateway, baseURL) })(
       grokModelId(),
     );
   }

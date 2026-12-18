@@ -1,6 +1,7 @@
 import { generateText, Output } from "ai";
 import { env, exports, waitUntil } from "cloudflare:workers";
 import { getGrok, grokModelId } from "@/lib/ai/model";
+import { keyForSession } from "@/lib/keys/store";
 import { toBase64Url } from "@/lib/crypto-util";
 import {
   createSandbox,
@@ -333,6 +334,8 @@ type KeeperRun = {
   path: string;
   context: GeneratedArtifact[];
   honeytokens: SessionHoneytokens;
+  /** The site owner's own xAI key (DECISIONS S26), or null for the hosted key. Never logged. */
+  apiKey: string | null;
 };
 
 /** Stores the artifact in the Session DO and tells the Theater ("generated now"). */
@@ -358,7 +361,7 @@ async function keepSingle(run: KeeperRun, timeoutMs: number, label: "single" | "
   });
   const started = Date.now();
   try {
-    const model = await getGrok({ feature: "village-keeper" });
+    const model = await getGrok({ feature: "village-keeper", apiKey: run.apiKey });
     const result = await generateText({
       model,
       system: KEEPER_SYSTEM,
@@ -425,7 +428,7 @@ async function keepAgent(run: KeeperRun): Promise<GeneratedArtifact | null> {
   const started = Date.now();
   try {
     const result = await runKeeperAgent({
-      model: await getGrok({ feature: "village-keeper" }),
+      model: await getGrok({ feature: "village-keeper", apiKey: run.apiKey }),
       path: key,
       context,
       honeytokens,
@@ -517,7 +520,12 @@ export async function keep(
 
   const mode = keeperMode(env.KEEPER_MODE);
   const trace = startTrace("village.keeper", { "langfuse.session.id": sessionId, "langfuse.trace.tags": "village-keeper" });
-  const run: KeeperRun = { trace, pending: [], sessionId, path: key, context, honeytokens };
+  // Bring your own key: the site owner's xAI key pays for this session's decoys when one is set.
+  const apiKey = await keyForSession(sessionId).catch((error: unknown) => {
+    console.error("village: customer key lookup failed", error instanceof Error ? error.name : "error");
+    return null;
+  });
+  const run: KeeperRun = { trace, pending: [], sessionId, path: key, context, honeytokens, apiKey };
   let artifact: GeneratedArtifact | null = null;
   try {
     artifact = await runKeeper({
@@ -528,7 +536,7 @@ export async function keep(
     });
     return artifact;
   } finally {
-    trace.root.end({ "langfuse.observation.input": key, "village.keeper_mode": mode, "village.served": artifact ? "generated" : "404" });
+    trace.root.end({ "langfuse.observation.input": key, "village.keeper_mode": mode, "village.served": artifact ? "generated" : "404", "village.key_source": apiKey ? "customer" : "hosted" });
     waitUntil(Promise.allSettled(run.pending).then(() => trace.flush()));
   }
 }

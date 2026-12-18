@@ -46,6 +46,17 @@ CREATE TABLE `auth_verification` (
 	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `account_keys` (
+	`owner_id` text NOT NULL,
+	`provider` text NOT NULL,
+	`ciphertext` text NOT NULL,
+	`iv` text NOT NULL,
+	`last4` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`verified_at` integer NOT NULL,
+	CONSTRAINT `account_keys_pk` PRIMARY KEY(`owner_id`, `provider`)
+);
+--> statement-breakpoint
 CREATE INDEX `auth_account_user_idx` ON `auth_account` (`user_id`);--> statement-breakpoint
 CREATE INDEX `auth_session_user_idx` ON `auth_session` (`user_id`);--> statement-breakpoint
 CREATE INDEX `auth_verification_identifier_idx` ON `auth_verification` (`identifier`);

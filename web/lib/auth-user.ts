@@ -21,6 +21,15 @@ async function accountFrom(requestHeaders: Headers): Promise<CurrentUser | null>
   }
 }
 
+/**
+ * The id that owns sites and keys: the account id, or "operator" for the console passcode (the same
+ * value as PASSCODE_OWNER in lib/tag/contract.ts).
+ */
+export const OPERATOR_OWNER = "operator";
+export function ownerIdOf(user: CurrentUser): string {
+  return user.via === "passcode" ? OPERATOR_OWNER : user.id;
+}
+
 /** For server components and pages. */
 export async function currentUser(): Promise<CurrentUser | null> {
   try {

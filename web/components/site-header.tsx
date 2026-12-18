@@ -93,12 +93,16 @@ function Account({ user }: { user: HeaderUser }) {
   const label = user.operator ? "Operator" : (user.name ?? user.email);
   const initial = (user.operator ? "O" : (user.name ?? user.email)).trim().charAt(0).toUpperCase() || "?";
   return (
-    <span className="hidden items-center gap-2.5 lg:flex" title={user.operator ? "Signed in with the console access code" : user.email}>
+    <Link
+      href="/settings"
+      className="hidden items-center gap-2.5 rounded-full py-1 pr-3 pl-1 transition-colors hover:bg-paper lg:flex"
+      title={`${user.operator ? "Signed in with the console access code" : user.email}. Settings and your Grok key.`}
+    >
       <span aria-hidden className="grid size-8 place-items-center rounded-full bg-paper text-[0.8125rem] font-semibold text-ink shadow-[inset_0_0_0_1px_var(--line)]">
         {initial}
       </span>
       <span className="max-w-[12rem] truncate text-[0.875rem] text-ink-2">{label}</span>
-    </span>
+    </Link>
   );
 }
 
