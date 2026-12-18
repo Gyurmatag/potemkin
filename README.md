@@ -314,6 +314,18 @@ Platforms Potemkin runs on that are not listed as sponsors on the event site: **
 
 ## Protect your own app
 
+### Quickest: the one-line tag (Tier-1, drop-in)
+
+No reverse proxy and no Cloudflare account — paste one line into the page you want to watch:
+
+```html
+<script src="https://potemkin.shiwa.io/tag.js" data-site="your-site" defer></script>
+```
+
+[`/onboarding`](https://potemkin.shiwa.io/onboarding) gives you the snippet, a copy button and a test probe; caught sessions stream into the same Theater, labelled by site. **Honest boundary (DECISIONS S23):** a client tag only catches agents that execute the page — browser-driving, rendering or scraping agents. An API-only bot that never runs the script bypasses it. So the tag is onboarding, a live demo and an extra signal, not the enforcement layer; for an existing origin the real perimeter is the host-routed edge path below. Confirmation stays deterministic — a planted honeytoken being used, never a model's opinion.
+
+### Full protection: the host-routed edge
+
 What an adopter configures with today's code. One limit first: the protected app must run inside this Worker as a Hono module; a reverse-proxy mode for an existing origin is not built.
 
 1. **Hosts.** In [`web/cloudflare.config.ts`](web/cloudflare.config.ts), set `WORKER_NAME`, `CONSOLE_HOST`, `TARGET_HOST`, `DOMAINS` and the D1 id and name. [`web/worker/index.ts`](web/worker/index.ts) routes `TARGET_HOST` to the edge pipeline.

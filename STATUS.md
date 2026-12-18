@@ -44,3 +44,13 @@ Live-run timings, sandbox id, Fuji transaction hashes (funding, drain, report), 
 - Locally the ledger read (`/api/ledger`) gives up on the Fuji RPC (local workerd network, DECISIONS S7); not seen on the deployed Worker.
 
 Resolved since 13:45: `/api/metrics` counts village time only when a village was assigned (test in `web/tests/console-metrics.test.ts`); `decoy/src` is typechecked (`b61de58`).
+
+## Tier-1 pasteable tag onboarding (DECISIONS S23, branch `wt/tag-onboarding`)
+
+A company can protect a page with one pasted line — `<script src="https://potemkin.shiwa.io/tag.js" data-site="X" defer></script>` — no reverse proxy, no Cloudflare account. Reuses the deterministic classifier, honeytokens, the same D1 `sessions`/`honeytokens`, the Theater stream and findings unchanged; adds multi-tenant `sites` (+ `sessions.site`), `GET /t/bait`, `POST /t/ingest`, `GET /t/h/:token`, `/tag.js`, `/onboarding`, `/demo-site`, `/api/sites`, `/api/tag/selftest`. Two migrations: `20261218143853_sites`, `20261218144623_site_owner` (both applied local; **remote migration still owed before deploy**, needs Gyuri). The store is an injectable factory (`lib/tag/store.ts`) + Worker binding (`lib/tag/index.ts`), unit-tested over in-memory SQLite.
+
+**Honest boundary:** the client tag only catches agents that execute the page (render/scrape); API-only bots bypass it. It is onboarding + demo + signal, not the enforcement layer (that is the host-routed edge). Confirmation stays deterministic (honeytoken use).
+
+**Gate (16:09 CET, `wt/tag-onboarding`):** `cd web && npm run check` exit 0 (typecheck clean, lint passed, 362/362 tests in 29 files, build complete); `npm run secrets:scan` clean; `cd attacker && npm test` 86/86. New: `tests/tag-store.test.ts` + `tests/tag-contract.test.ts` (17 tests).
+
+**Open (follow-ups):** a public real-agent demo (`GET /api/demo/live`, reads the latest real attacker run — Gyuri 16:18, no mocks) and the per-site BYOK divert (DECISIONS S26). A real end-to-end live run still needs Gyuri's go + a working model (the 14:16 xAI run was refused).
