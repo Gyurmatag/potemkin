@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +11,6 @@ function safeNext(value: string | undefined): string {
 }
 
 export function LoginForm({ next }: { next?: string }) {
-  const router = useRouter();
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -35,8 +33,8 @@ export function LoginForm({ next }: { next?: string }) {
             setError(data.error ?? `HTTP ${response.status}`);
             return;
           }
-          router.push(safeNext(next));
-          router.refresh();
+          // A full navigation, so the header and every server component see the new cookie.
+          window.location.assign(safeNext(next));
         } finally {
           setPending(false);
         }

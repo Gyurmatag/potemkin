@@ -28,7 +28,7 @@ export function LandingPage({ origin, ledgerAddress }: { origin: string; ledgerA
         </div>
         <div className="mt-10 flex flex-wrap gap-3">
           <Button asChild size="lg" className="h-12 px-6 text-base">
-            <Link href="/onboarding">Get started</Link>
+            <Link href="/signup?next=/onboarding">Get started</Link>
           </Button>
           <Button asChild variant="outline" size="lg" className="h-12 px-6 text-base">
             <Link href="#how-it-works">How it works</Link>
@@ -103,7 +103,7 @@ export function LandingPage({ origin, ledgerAddress }: { origin: string; ledgerA
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-12 bg-white px-6 text-base text-ink hover:bg-white/90">
-                <Link href="/onboarding">
+                <Link href="/signup?next=/onboarding">
                   Get started
                   <ArrowRight aria-hidden />
                 </Link>

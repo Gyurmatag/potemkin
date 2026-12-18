@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { Metadata, Viewport } from "next";
-import { consoleSignedIn } from "@/app/_server/console-page";
+import { currentUser } from "@/lib/auth-user";
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -25,13 +25,14 @@ function chainId(): string | null {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const signedIn = await consoleSignedIn();
+  const user = await currentUser().catch(() => null);
+  const signedIn = user !== null;
   return (
     <html lang="en">
       <body className="min-h-dvh">
         <TooltipProvider>
           <TheaterProvider enabled={signedIn}>
-            <SiteHeader signedIn={signedIn} chainId={chainId()} />
+            <SiteHeader user={user ? { email: user.email, name: user.name, operator: user.via === "passcode" } : null} chainId={chainId()} />
             {children}
           </TheaterProvider>
           <Toaster theme="light" position="bottom-center" />

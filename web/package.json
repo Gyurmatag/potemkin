@@ -5,10 +5,12 @@
   "packageManager": "npm@11.16.0",
   "dependencies": {
     "@ai-sdk/xai": "^5.0.67",
+    "@better-auth/drizzle-adapter": "^1.7.30",
     "@modelcontextprotocol/server": "2.4.0",
     "@vinext/cloudflare": "^1.5.1",
     "agents": "^0.37.1",
     "ai": "^7.1.14",
+    "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
@@ -21,6 +23,7 @@
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-email": "^6.11.21",
     "react-server-dom-webpack": "^19.3.1",
     "shadcn": "^4.24.1",
     "sonner": "^2.0.8",
@@ -65,7 +68,8 @@
     "secrets:scan": "secretlint --maskSecrets \"**/*\"",
     "prepare": "node scripts/husky-install.mjs",
     "build:decoy": "node scripts/build-decoy.mjs",
-    "prebuild": "node scripts/build-decoy.mjs",
+    "build:emails": "node scripts/build-emails.mjs",
+    "prebuild": "node scripts/build-decoy.mjs && node scripts/build-emails.mjs",
     "pretypecheck": "node scripts/build-decoy.mjs"
   },
   "engines": {

@@ -1,14 +1,14 @@
 import { env } from "cloudflare:workers";
 import { secret } from "@/lib/env";
-import { currentSession } from "@/lib/session";
+import { currentUser } from "@/lib/auth-user";
 
 /**
- * Console pages require the signed session cookie (CONSOLE_PASSCODE login at /login). A missing
- * SESSION_SECRET (an offline preview) counts as signed out instead of a server error.
+ * Console pages require a signed-in user: a Better Auth account (email code) or the operator's
+ * passcode cookie (lib/auth-user.ts). A missing SESSION_SECRET counts as signed out, not an error.
  */
 export async function consoleSignedIn(): Promise<boolean> {
   try {
-    return (await currentSession()) !== null;
+    return (await currentUser()) !== null;
   } catch {
     return false;
   }

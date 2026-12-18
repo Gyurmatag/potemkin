@@ -1,5 +1,5 @@
 import { exports } from "cloudflare:workers";
-import { sessionFromRequest } from "@/lib/session";
+import { userFromRequest } from "@/lib/auth-user";
 
 /**
  * The console's live feed: a WebSocket to the Theater Durable Object (Hibernation API), snapshot on
@@ -11,6 +11,6 @@ export async function GET(request: Request) {
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
     return new Response("Expected a WebSocket upgrade", { status: 426 });
   }
-  if (!(await sessionFromRequest(request))) return new Response("Sign in to the console first.", { status: 401 });
+  if (!(await userFromRequest(request))) return new Response("Log in to the console first.", { status: 401 });
   return exports.Theater.getByName("main").fetch(new Request(request.url, { headers: request.headers }));
 }

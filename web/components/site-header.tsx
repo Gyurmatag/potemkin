@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 /** The console's screens, for a signed-in operator. */
 const consoleNavigation = [
   { href: "/", label: "Theater", match: (path: string) => path === "/" || path.startsWith("/sessions") },
+  { href: "/onboarding", label: "Sites", match: (path: string) => path.startsWith("/onboarding") },
   { href: "/findings", label: "Findings", match: (path: string) => path.startsWith("/findings") },
   { href: "/ledger", label: "Ledger", match: (path: string) => path.startsWith("/ledger") },
   { href: "/status", label: "Status", match: (path: string) => path.startsWith("/status") },
@@ -29,8 +30,11 @@ const publicNavigation = [
  * The header: the wordmark, where you can go, and one or two actions on the right. White, frosted,
  * a hairline underneath; the content scrolls underneath it.
  */
-export function SiteHeader({ signedIn }: { signedIn: boolean; chainId?: string | null }) {
+export type HeaderUser = { email: string; name: string | null; operator: boolean };
+
+export function SiteHeader({ user }: { user: HeaderUser | null; chainId?: string | null }) {
   const pathname = usePathname();
+  const signedIn = user !== null;
   const navigation = signedIn ? consoleNavigation : publicNavigation;
   return (
     <header className="glass-chrome sticky top-0 z-40">
@@ -64,6 +68,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean; chainId?: string |
           {signedIn ? (
             <>
               <StreamState />
+              <Account user={user} />
               <SignOut />
             </>
           ) : (
@@ -72,7 +77,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean; chainId?: string |
                 <Link href="/login">Log in</Link>
               </Button>
               <Button asChild size="lg" className="h-10 px-4.5">
-                <Link href="/onboarding">Get started</Link>
+                <Link href="/signup?next=/onboarding">Get started</Link>
               </Button>
             </>
           )}
@@ -83,6 +88,20 @@ export function SiteHeader({ signedIn }: { signedIn: boolean; chainId?: string |
   );
 }
 
+/** The signed-in identity: an initial in a circle, the email on hover; "Operator" for the passcode. */
+function Account({ user }: { user: HeaderUser }) {
+  const label = user.operator ? "Operator" : (user.name ?? user.email);
+  const initial = (user.operator ? "O" : (user.name ?? user.email)).trim().charAt(0).toUpperCase() || "?";
+  return (
+    <span className="hidden items-center gap-2.5 lg:flex" title={user.operator ? "Signed in with the console access code" : user.email}>
+      <span aria-hidden className="grid size-8 place-items-center rounded-full bg-paper text-[0.8125rem] font-semibold text-ink shadow-[inset_0_0_0_1px_var(--line)]">
+        {initial}
+      </span>
+      <span className="max-w-[12rem] truncate text-[0.875rem] text-ink-2">{label}</span>
+    </span>
+  );
+}
+
 function SignOut() {
   return (
     <Button
@@ -90,7 +109,10 @@ function SignOut() {
       size="lg"
       className="h-10 px-4.5"
       onClick={async () => {
-        await fetch("/api/console/logout", { method: "POST" });
+        await Promise.allSettled([
+          fetch("/api/console/logout", { method: "POST" }),
+          fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
+        ]);
         window.location.assign("/");
       }}
     >

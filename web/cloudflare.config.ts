@@ -164,6 +164,10 @@ export default defineConfig((ctx) => {
         // The public CTF opens only with the organisers' approval and Gyuri's go (AGENTS.md).
         CTF_OPEN: bindings.text("false"),
         TARPIT_MS: bindings.text("1500"),
+        // Login codes (Better Auth email OTP) through Cloudflare Email Sending; shiwa.io is onboarded.
+        // `vite dev` simulates the binding and prints the email to the dev log.
+        // https://developers.cloudflare.com/email-service/api/send-emails/workers-api/ (read 2026-12-18)
+        EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["login@shiwa.io"] }),
         RATE_LIMIT_PER_MIN: bindings.text("60"),
         SANDBOX_AUTOSTOP_MIN: bindings.text("15"),
         CHAIN_POLL_MS: bindings.text("4000"),
