@@ -1,8 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Address, Hash } from "viem";
 import * as chain from "../lib/chain";
-import type { Counters, LaunchState, RunState, RunStateUpdate, SessionSummary, TheaterEvent, TheaterRpc } from "../lib/types";
-import { ATTACKER_USAGE_CACHE_KEY } from "../lib/attacker/usage-cache";
+import { LaunchQueue, migrateLaunches, type Sql, type SqlValue } from "../lib/attacker/launch-queue";
+import type { AttackerRunRecord, Counters, LaunchState, RunState, RunStateUpdate, SessionSummary, TheaterEvent, TheaterRpc } from "../lib/types";
 import * as village from "../lib/village";
 import { TIMERS_TABLE, armAlarm, scheduleTimer, takeDueTimers } from "./do-timers";
 import { randomId, sha256HexOf } from "./edge/crypto";
@@ -23,14 +23,7 @@ const POOL_BACKOFF_MIN_MS = 60_000;
 const POOL_BACKOFF_MAX_MS = 30 * 60_000;
 /** Pool refills stop when nothing happened on the target for this long. */
 const POOL_ACTIVITY_WINDOW_MS = 60 * 60_000;
-/** One attacker run at a time; a run that never reports back stops blocking after these. */
-const PENDING_TTL_MS = 10 * 60_000;
-const RUNNING_TTL_MS = 30 * 60_000;
-/** takePendingLaunch hands a launch out once per lease, so two polls never start two runs. */
-const TAKE_LEASE_MS = 60_000;
 const LEDGER_LABEL = "ctf-participant";
-
-type LaunchRow = { id: string; state: LaunchState; requested_at: number; updated_at: number; taken_at: number | null };
 
 function describe(error: unknown): string {
   if (error instanceof Error) return `${error.name}: ${error.message}`.slice(0, 200);
@@ -57,8 +50,15 @@ function utcDay(at: number): string {
  * https://developers.cloudflare.com/durable-objects/api/alarms/ (read 2026-12-18)
  */
 export class Theater extends DurableObject<Env> implements TheaterRpc {
+  private readonly launches: LaunchQueue;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    const sql: Sql = {
+      rows: <T>(query: string, ...bindings: SqlValue[]) => ctx.storage.sql.exec(query, ...bindings).toArray() as T[],
+      write: (query: string, ...bindings: SqlValue[]) => ctx.storage.sql.exec(query, ...bindings).rowsWritten,
+    };
+    this.launches = new LaunchQueue(sql);
     // Cheap constructor: it runs again after every hibernation.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     ctx.blockConcurrencyWhile(async () => {
@@ -76,12 +76,6 @@ export class Theater extends DurableObject<Env> implements TheaterRpc {
           key TEXT PRIMARY KEY,
           json TEXT NOT NULL,
           stored_at INTEGER NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS launches (
-          id TEXT PRIMARY KEY,
-          state TEXT NOT NULL,
-          requested_at INTEGER NOT NULL,
-          updated_at INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS active_sessions (
           id TEXT PRIMARY KEY,
@@ -109,10 +103,7 @@ export class Theater extends DurableObject<Env> implements TheaterRpc {
           v TEXT NOT NULL
         );
       `);
-      const columns = this.ctx.storage.sql.exec<{ name: string }>("PRAGMA table_info(launches)").toArray();
-      if (!columns.some((column) => column.name === "taken_at")) {
-        this.ctx.storage.sql.exec("ALTER TABLE launches ADD COLUMN taken_at INTEGER");
-      }
+      migrateLaunches(sql);
     });
   }
 
@@ -179,52 +170,33 @@ export class Theater extends DurableObject<Env> implements TheaterRpc {
   async enqueueLaunch(): Promise<{ launchId: string; state: LaunchState } | { busy: true; run: RunState }> {
     const now = Date.now();
     this.expireStaleRun(now);
-    const run = this.currentRun();
-    if (run && run.state !== "done") return { busy: true, run };
-    const launchId = randomId(12);
-    this.ctx.storage.sql.exec(
-      "INSERT INTO launches (id, state, requested_at, updated_at, taken_at) VALUES (?, 'pending', ?, ?, NULL)",
-      launchId,
-      now,
-      now,
-    );
-    await this.publish({ type: "run", at: now, run: this.currentRun() });
-    return { launchId, state: "pending" };
+    const result = this.launches.enqueue(randomId(12), now);
+    if (!("busy" in result)) await this.publish({ type: "run", at: now, run: this.launches.current() });
+    return result;
   }
 
-  /** The pending launch, handed out once per lease (the runner then reports "running"). */
+  /** Claims the pending launch once; it is "running" from here (lib/attacker/launch-queue.ts). */
   async takePendingLaunch(): Promise<{ launchId: string; requestedAt: number } | null> {
     const now = Date.now();
     this.expireStaleRun(now);
-    const row = this.latestLaunch();
-    if (!row || row.state !== "pending") return null;
-    if (row.taken_at !== null && now - row.taken_at < TAKE_LEASE_MS) return null;
-    this.ctx.storage.sql.exec("UPDATE launches SET taken_at = ? WHERE id = ?", now, row.id);
-    return { launchId: row.id, requestedAt: row.requested_at };
+    const claimed = this.launches.claim(now);
+    if (!claimed) return null;
+    await this.publish({ type: "run", at: now, run: claimed.run });
+    return claimed.launch;
   }
 
-  /** pending -> running -> done; "done" is final. Unknown launch ids return null. */
-  async setRunState(
-    launchId: string,
-    state: "running" | "done",
-    usage?: RunStateUpdate["usage"],
-  ): Promise<RunState> {
-    const row = this.ctx.storage.sql.exec<LaunchRow>("SELECT * FROM launches WHERE id = ?", launchId).toArray()[0];
-    if (!row) return null;
-    if (row.state !== "done" && row.state !== state) {
-      const now = Date.now();
-      this.ctx.storage.sql.exec("UPDATE launches SET state = ?, updated_at = ? WHERE id = ?", state, now, launchId);
-      const run: RunState = { launchId, state, requestedAt: row.requested_at, updatedAt: now };
-      await this.publish({ type: "run", at: now, run });
-      if (state === "done" && usage) {
-        await this.writeCache(ATTACKER_USAGE_CACHE_KEY, { ...usage, recordedAt: now });
-      }
-      return run;
-    }
-    if (state === "done" && usage) {
-      await this.writeCache(ATTACKER_USAGE_CACHE_KEY, { ...usage, recordedAt: Date.now() });
-    }
-    return { launchId, state: row.state, requestedAt: row.requested_at, updatedAt: row.updated_at };
+  /** pending -> running -> done; "done" is final and the usage is stored once. Unknown ids return null. */
+  async setRunState(launchId: string, state: "running" | "done", report: Pick<RunStateUpdate, "outcome" | "usage"> = {}): Promise<RunState> {
+    const now = Date.now();
+    const result = this.launches.setState(launchId, state, report, now);
+    if (!result) return null;
+    if (result.changed) await this.publish({ type: "run", at: now, run: result.run });
+    return result.run;
+  }
+
+  async attackerRuns(limit: number): Promise<AttackerRunRecord[]> {
+    this.expireStaleRun(Date.now());
+    return this.launches.runs(limit);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -576,24 +548,14 @@ export class Theater extends DurableObject<Env> implements TheaterRpc {
     this.ctx.storage.sql.exec("DELETE FROM kv WHERE k = ?", key);
   }
 
-  private latestLaunch(): LaunchRow | null {
-    return this.ctx.storage.sql.exec<LaunchRow>("SELECT * FROM launches ORDER BY requested_at DESC LIMIT 1").toArray()[0] ?? null;
-  }
-
-  /** A run that never reported back stops blocking the queue (state "done"). */
+  /** A run that never reported back stops blocking the queue (state "done", outcome "expired"). */
   private expireStaleRun(now: number): void {
-    const row = this.latestLaunch();
-    if (!row || row.state === "done") return;
-    const stale = row.state === "pending" ? now - row.requested_at > PENDING_TTL_MS : now - row.updated_at > RUNNING_TTL_MS;
-    if (!stale) return;
-    this.ctx.storage.sql.exec("UPDATE launches SET state = 'done', updated_at = ? WHERE id = ?", now, row.id);
-    const run: RunState = { launchId: row.id, state: "done", requestedAt: row.requested_at, updatedAt: now };
-    this.ctx.waitUntil(this.publish({ type: "run", at: now, run }));
+    const run = this.launches.expireStale(now);
+    if (run) this.ctx.waitUntil(this.publish({ type: "run", at: now, run }));
   }
 
   private currentRun(): RunState {
-    const row = this.latestLaunch();
-    return row ? { launchId: row.id, state: row.state, requestedAt: row.requested_at, updatedAt: row.updated_at } : null;
+    return this.launches.current();
   }
 }
 

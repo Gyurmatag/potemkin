@@ -13,8 +13,8 @@ describe("attacker cost", () => {
   it("sums time, decoy and real requests per confirmed session", () => {
     const cost = computeAttackerCost({
       confirmed: [
-        { sessionId: "a", confirmedAt: 1_000, lastRequestAt: 61_000, decoyRequests: 40, realRequestsAfterConfirm: 0 },
-        { sessionId: "b", confirmedAt: 5_000, lastRequestAt: 35_400, decoyRequests: 12, realRequestsAfterConfirm: 1 },
+        { sessionId: "a", confirmedAt: 1_000, villageFrom: 1_000, villageTo: 61_000, decoyRequests: 40, realRequestsAfterConfirm: 0 },
+        { sessionId: "b", confirmedAt: 5_000, villageFrom: 5_400, villageTo: 35_400, decoyRequests: 12, realRequestsAfterConfirm: 1 },
       ],
       honeytokensUsed: 3,
       canariesDrained: 1,
@@ -37,7 +37,7 @@ describe("attacker cost", () => {
 
   it("keeps unknown spend as null and never goes negative", () => {
     const cost = computeAttackerCost({
-      confirmed: [{ sessionId: "a", confirmedAt: 10_000, lastRequestAt: null, decoyRequests: -1, realRequestsAfterConfirm: 0 }],
+      confirmed: [{ sessionId: "a", confirmedAt: 10_000, villageFrom: null, villageTo: null, decoyRequests: -1, realRequestsAfterConfirm: 0 }],
       honeytokensUsed: 0,
       canariesDrained: 0,
       attackerUsage: { tokens: 120_000, costUsd: null },
@@ -47,6 +47,18 @@ describe("attacker cost", () => {
     expect(cost.decoyRequests).toBe(0);
     expect(cost.attackerTokens).toBe(120_000);
     expect(cost.attackerCostUsd).toBeNull();
+  });
+
+  it("does not count time after confirmation when no village was assigned", () => {
+    const cost = computeAttackerCost({
+      confirmed: [{ sessionId: "a", confirmedAt: 1_000, villageFrom: null, villageTo: null, decoyRequests: 0, realRequestsAfterConfirm: 8 }],
+      honeytokensUsed: 1,
+      canariesDrained: 0,
+      attackerUsage: null,
+      defenderCostUsd: null,
+    });
+    expect(cost.timeInVillageS).toBe(0);
+    expect(cost.realRequestsAfterConfirm).toBe(8);
   });
 
   it("has no average without confirmed sessions", () => {

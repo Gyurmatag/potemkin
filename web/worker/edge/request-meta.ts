@@ -69,6 +69,14 @@ export async function readBodySnippet(request: Request, maxBytes = BODY_SNIPPET_
   return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
 }
 
+const RUN_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** The run id header is a statistic. Anything that is not a launch id is dropped, not interpreted. */
+export function readRunId(value: string | null): string | null {
+  const trimmed = value?.trim() ?? "";
+  return RUN_ID.test(trimmed) ? trimmed : null;
+}
+
 export async function buildRequestMeta(request: Request, ipHash: string, at: number): Promise<RequestMeta> {
   const url = new URL(request.url);
   const headers = request.headers;
@@ -85,5 +93,6 @@ export async function buildRequestMeta(request: Request, ipHash: string, at: num
     headers: inspectableHeaders(headers),
     bodySnippet: await readBodySnippet(request),
     demo: headers.get("x-potemkin-demo") === "1",
+    runId: readRunId(headers.get("x-potemkin-run")),
   };
 }

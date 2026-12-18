@@ -1,0 +1,9 @@
+node_modules
+runs
+tests
+grok-build
+.env
+.env.*
+*.md
+vitest.config.ts
+tsconfig.json

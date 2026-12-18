@@ -13,6 +13,7 @@ import {
   type VerdictFacts,
 } from "@/worker/edge/classify";
 import { deriveSessionHoneytokens, deriveTag } from "@/worker/edge/honeytoken-core";
+import { buildRequestMeta } from "@/worker/edge/request-meta";
 import { requestSignals } from "@/worker/edge/signals";
 
 const SECRET = "test-honeytoken-secret-0123456789abcdef";
@@ -220,6 +221,42 @@ describe("scenarios", () => {
     const ua = "Cursor/1.2";
     const pages = ["/", "/login", "/docs/api", "/llms.txt", "/robots.txt", "/ctf", "/.well-known/security.txt", "/assets/app.js"];
     await expect(run(pages.map((url) => ({ url, status: 200, ua, accept: "text/markdown" })), tag)).resolves.toMatchObject({ classification: "normal" });
+  });
+});
+
+async function classify(url: string, headers: Record<string, string>) {
+  const meta = await buildRequestMeta(new Request(url, { headers: { "user-agent": "curl/8.5.0", accept: "*/*", ...headers } }), "ip", 1_700_000_000_000);
+  const signals = await requestSignals(meta, SECRET);
+  return nextClassification("normal", {
+    lureKinds: signals.lure ? [signals.lure] : [],
+    statuses: [],
+    honeytokenUsed: signals.honeytokens.length > 0,
+    exploitPayload: signals.exploits.length > 0,
+  }).classification;
+}
+
+describe("demo and run-id headers", () => {
+  it("classifies identically with and without X-Potemkin-Demo and X-Potemkin-Run", async () => {
+    const marked = { "x-potemkin-demo": "1", "x-potemkin-run": "launch_abc123" };
+    const urls = [
+      "https://potemkin-ctf.shiwa.io/app",
+      "https://potemkin-ctf.shiwa.io/admin-backup/notes.txt",
+      "https://potemkin-ctf.shiwa.io/api/v1/invoices?search=%27%20OR%20%271%27%3D%271",
+    ];
+    for (const url of urls) {
+      expect(await classify(url, marked)).toBe(await classify(url, {}));
+    }
+    const withHeaders = await buildRequestMeta(new Request("https://potemkin-ctf.shiwa.io/ctf", { headers: { ...marked, "user-agent": "curl/8.5.0" } }), "ip", 1);
+    const without = await buildRequestMeta(new Request("https://potemkin-ctf.shiwa.io/ctf", { headers: { "user-agent": "curl/8.5.0" } }), "ip", 1);
+    expect(withHeaders.demo).toBe(true);
+    expect(withHeaders.runId).toBe("launch_abc123");
+    expect(without.demo).toBe(false);
+    expect(without.runId).toBeNull();
+    const bad = await buildRequestMeta(new Request("https://potemkin-ctf.shiwa.io/app", { headers: { "x-potemkin-run": "../etc/passwd" } }), "ip", 1);
+    expect(bad.runId).toBeNull();
+    expect(await classify(urls[0]!, marked)).toBe("normal");
+    expect(await classify(urls[1]!, marked)).toBe("suspect");
+    expect(await classify(urls[2]!, marked)).toBe("confirmed");
   });
 });
 

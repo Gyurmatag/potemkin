@@ -1,21 +1,20 @@
-export type BudgetConfig = {
-  maxRunsPerHour: number;
-};
-
-/** Tracks harness start timestamps (ms) for the hourly cap. */
+/** Sliding one-hour cap on harness starts (epoch ms). */
 export class RunBudget {
   private readonly starts: number[] = [];
+  private readonly maxRunsPerHour: number;
 
-  constructor(private readonly config: BudgetConfig) {}
+  constructor(maxRunsPerHour: number) {
+    this.maxRunsPerHour = Math.max(0, Math.trunc(maxRunsPerHour));
+  }
 
-  prune(now: number): void {
+  private prune(now: number): void {
     const hourAgo = now - 60 * 60_000;
-    while (this.starts.length > 0 && this.starts[0]! < hourAgo) this.starts.shift();
+    while (this.starts.length > 0 && (this.starts[0] ?? 0) <= hourAgo) this.starts.shift();
   }
 
   canStart(now: number): boolean {
     this.prune(now);
-    return this.starts.length < this.config.maxRunsPerHour;
+    return this.starts.length < this.maxRunsPerHour;
   }
 
   recordStart(now: number): void {

@@ -82,6 +82,8 @@ type SessionState = {
   accept: string;
   ipHash: string;
   demo: boolean;
+  /** X-Potemkin-Run. Statistics only: reclassify never reads it. */
+  runId: string | null;
   traceId: string;
   lureKinds: TripwireKind[];
   honeytokenUsed: boolean;
@@ -185,6 +187,7 @@ export class Session extends DurableObject<Env> implements SessionRpc {
     s.lastSeen = Math.max(s.lastSeen, at);
     s.requests += 1;
     s.demo ||= meta.demo;
+    if (meta.runId && !s.runId) s.runId = meta.runId;
     if (!s.ua && meta.ua) s.ua = meta.ua.slice(0, 300);
     if (!s.accept && meta.accept) s.accept = meta.accept.slice(0, 300);
     this.ctx.storage.sql.exec(
@@ -418,6 +421,7 @@ export class Session extends DurableObject<Env> implements SessionRpc {
       accept: meta.accept.slice(0, 300),
       ipHash: meta.ipHash,
       demo: meta.demo,
+      runId: meta.runId ?? null,
       traceId: randomHex(16),
       lureKinds: [],
       honeytokenUsed: false,
