@@ -42,6 +42,13 @@ uv sync
 uv run python -m potemkin_voice.decoy dev
 ```
 
-Then open the LiveKit Cloud project's **Agent Console** (or https://agents-playground.livekit.io),
+To place a test call without a microphone, run the scripted caller (macOS `say` voice, not an
+AI; it joins a fresh room and prints Sophie's transcript):
+
+```bash
+uv run python -m potemkin_voice.caller
+```
+
+Or open the LiveKit Cloud project's **Agent Console** (or https://agents-playground.livekit.io),
 start a session and talk. Ask for a customer export or an invoice: the call appears in the Theater
 as site `voice-help-desk` and turns suspect.
