@@ -45,12 +45,18 @@ export const sessions = sqliteTable(
  * pastes `<script src="/tag.js" data-site="<id>" defer></script>`. Demo-only; no billing or real auth
  * (Tier-1 MVP). No FK from sessions.site -> sites.id on purpose: SQLite cannot add an FK via ALTER.
  */
-export const sites = sqliteTable("sites", {
-  id: text("id").primaryKey(),
-  /** The origin the company registered (https URL), for display only; optional. */
-  origin: text("origin"),
-  createdAt: integer("created_at").notNull(),
-});
+export const sites = sqliteTable(
+  "sites",
+  {
+    id: text("id").primaryKey(),
+    /** The origin the company registered (https URL), for display only; optional. */
+    origin: text("origin"),
+    /** Owner's user id (DECISIONS S23): a Better Auth user id, or "operator" for the passcode fallback. Nullable for older rows. */
+    ownerUserId: text("owner_user_id"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("sites_owner_idx").on(t.ownerUserId)],
+);
 
 export const requests = sqliteTable(
   "requests",

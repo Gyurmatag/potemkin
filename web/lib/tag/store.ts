@@ -67,18 +67,30 @@ function summaryOf(row: typeof sessions.$inferSelect): SessionSummary {
   };
 }
 
-/** Self-serve site registration (/onboarding). Idempotent; returns the normalized id, or null if invalid. */
-export async function registerSite(idOrUrl: string, origin?: string | null): Promise<string | null> {
+export type SiteRecord = { id: string; origin: string | null; ownerUserId: string | null; createdAt: number };
+
+/** Self-serve site registration (/onboarding), tied to the signed-in owner. Idempotent; returns the normalized id, or null if invalid. */
+export async function registerSite(idOrUrl: string, opts: { origin?: string | null; ownerUserId?: string | null } = {}): Promise<string | null> {
   const id = normalizeSiteId(idOrUrl);
   if (!id) return null;
-  const normalizedOrigin = origin && /^https?:\/\//.test(origin) ? origin.slice(0, 300) : null;
-  await getDb().insert(sites).values({ id, origin: normalizedOrigin, createdAt: Date.now() }).onConflictDoNothing({ target: sites.id });
+  const normalizedOrigin = opts.origin && /^https?:\/\//.test(opts.origin) ? opts.origin.slice(0, 300) : null;
+  await getDb()
+    .insert(sites)
+    .values({ id, origin: normalizedOrigin, ownerUserId: opts.ownerUserId ?? null, createdAt: Date.now() })
+    .onConflictDoNothing({ target: sites.id });
   return id;
 }
 
-export async function listSites(limit = 50): Promise<{ id: string; origin: string | null; createdAt: number }[]> {
-  const rows = await getDb().select().from(sites).limit(limit);
-  return rows.map((r) => ({ id: r.id, origin: r.origin ?? null, createdAt: r.createdAt }));
+/** The sites a signed-in owner has registered (for the "Your sites" list on /onboarding). */
+export async function listSitesForOwner(ownerUserId: string, limit = 50): Promise<SiteRecord[]> {
+  const rows = await getDb().select().from(sites).where(eq(sites.ownerUserId, ownerUserId)).limit(limit);
+  return rows.map((r) => ({ id: r.id, origin: r.origin ?? null, ownerUserId: r.ownerUserId ?? null, createdAt: r.createdAt }));
+}
+
+/** True if the site is unregistered or owned by this user (so the tag endpoints accept it). */
+export async function siteOwnedBy(siteId: string, ownerUserId: string): Promise<boolean> {
+  const [row] = await getDb().select().from(sites).where(eq(sites.id, siteId)).limit(1);
+  return !row || !row.ownerUserId || row.ownerUserId === ownerUserId;
 }
 
 type Visitor = { site: string; visitorId: string; ua: string; accept: string; signals: TagSignals; ipHash?: string | null; demo?: boolean };
