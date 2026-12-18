@@ -3,10 +3,9 @@
 import { RefreshCw } from "lucide-react";
 import { useMemo } from "react";
 import { EmptyState } from "@/components/brand-mark";
+import { PageHeader, StatStrip } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useConsoleJson } from "@/hooks/use-console-json";
 import { useTheater } from "@/hooks/use-theater";
 import type { LedgerResponse } from "@/lib/types";
@@ -44,105 +43,126 @@ export function LedgerView() {
     return [...byAddress.values()];
   }, [data]);
 
+  const pending = <span className="h-3 w-10 animate-pulse rounded-full bg-veil-2" aria-label="Loading" />;
+
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-5 pt-8 pb-10 sm:px-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <h1 className="text-[2rem] leading-10 font-semibold tracking-[-0.025em] text-ink">Ledger</h1>
-          <p className="max-w-2xl text-[0.9375rem] leading-6 text-muted-foreground">
-            Attacker wallets reported to the ThreatLedger contract on the Avalanche Fuji testnet. Any company or contract can
-            check this list; the BountyVault refuses to pay a reported address.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {data?.contract ? <ChainChip hash={data.contract} kind="address" label="contract" /> : null}
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 pt-5 pb-6 sm:px-6">
+      <PageHeader
+        title="Ledger"
+        description="Attacker wallets reported to the ThreatLedger contract on the Avalanche Fuji testnet. Any company or contract can check this list; the BountyVault refuses to pay a reported address."
+        actions={
           <Button variant="outline" size="sm" onClick={ledger.reload} disabled={ledger.loading}>
             <RefreshCw aria-hidden className={ledger.loading ? "animate-spin" : undefined} />
             Read the chain again
           </Button>
-        </div>
-      </header>
+        }
+      />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Reports</CardTitle>
-            <CardDescription>
-              {data && data.reports.length > 0
-                ? `${formatCount(data.reports.length)} on chain, newest first.`
-                : "Each report links an attacker wallet to the hash of its evidence."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {!data ? (
-              ledger.error ? (
-                <p aria-live="polite" className="text-sm text-muted-foreground">
-                  {ledger.error}
-                </p>
-              ) : (
-                <div className="flex flex-col gap-3" aria-busy="true" aria-label="Reading the chain">
-                  {Array.from({ length: 3 }, (_, index) => (
-                    <Skeleton key={index} className="h-8" />
-                  ))}
-                </div>
-              )
-            ) : data.contract === null ? (
-              <EmptyState className="px-0 py-4">
-                The ThreatLedger address is not configured yet. Reports appear here once the contract is deployed on Fuji.
-              </EmptyState>
-            ) : data.reports.length === 0 ? (
-              <EmptyState className="px-0 py-4">
-                No reports yet. When an attacker drains a canary wallet, its address is reported here with the hash of the
-                evidence, and the transaction links to Snowtrace.
-              </EmptyState>
+      <StatStrip
+        stats={[
+          { label: "Reports on chain", value: data ? <span className={data.reports.length > 0 ? "text-chain" : undefined}>{formatCount(data.reports.length)}</span> : pending },
+          { label: "Reporters", value: data ? formatCount(reporters.length) : pending },
+          {
+            label: "ThreatLedger contract",
+            className: "flex-[1.6]",
+            value: data ? data.contract ? <ChainChip hash={data.contract} kind="address" /> : <span className="font-normal text-faint">Not configured</span> : pending,
+          },
+          { label: "Read from", value: <span className="font-normal text-ink-2">Fuji event logs (Reported, ReporterRegistered)</span>, className: "flex-[1.6]" },
+        ]}
+      />
+
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+        <section aria-labelledby="reports-title" className="glass overflow-hidden rounded-lg">
+          <div className="flex min-h-11 items-center justify-between gap-3 border-b border-line px-4 py-2">
+            <h2 id="reports-title" className="text-[0.875rem] font-semibold tracking-[-0.01em] text-ink">
+              Reports
+            </h2>
+            <span className="text-[0.6875rem] text-muted-foreground">Newest first</span>
+          </div>
+          {!data ? (
+            ledger.error ? (
+              <p aria-live="polite" className="px-4 py-4 text-[0.8125rem] text-muted-foreground">
+                {ledger.error}
+              </p>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Reported</TableHead>
-                    <TableHead>Attacker</TableHead>
-                    <TableHead>Reporter</TableHead>
-                    <TableHead>Label</TableHead>
-                    <TableHead>Evidence hash</TableHead>
-                    <TableHead>Transaction</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <div className="flex flex-col gap-3 p-4" aria-busy="true" aria-label="Reading the chain">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <Skeleton key={index} className="h-8" />
+                ))}
+              </div>
+            )
+          ) : data.contract === null ? (
+            <EmptyState>The ThreatLedger address is not configured yet. Reports appear here once the contract is deployed on Fuji.</EmptyState>
+          ) : data.reports.length === 0 ? (
+            <EmptyState>
+              No reports yet. When an attacker drains a canary wallet, its address is reported here with the hash of the evidence, and the
+              transaction links to Snowtrace.
+            </EmptyState>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[0.8125rem]">
+                <thead>
+                  <tr className="border-b border-line text-[0.6875rem] text-muted-foreground">
+                    <th scope="col" className="px-4 py-2 font-medium">
+                      Reported
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Attacker
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Reporter
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Label
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Evidence hash
+                    </th>
+                    <th scope="col" className="px-4 py-2 font-medium">
+                      Transaction
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
                   {data.reports.map((report) => (
-                    <TableRow key={`${report.txHash}:${report.attacker}:${report.evidenceHash}`}>
-                      <TableCell className="font-mono text-xs whitespace-nowrap tabular-nums">{formatDateTime(report.at)}</TableCell>
-                      <TableCell>
+                    <tr key={`${report.txHash}:${report.attacker}:${report.evidenceHash}`} className="transition-colors duration-150 hover:bg-veil">
+                      <td className="px-4 py-2 font-mono text-xs whitespace-nowrap text-ink-2 tabular-nums">{formatDateTime(report.at)}</td>
+                      <td className="px-3 py-2">
                         <ChainChip hash={report.attacker} kind="address" tone="bad" />
-                      </TableCell>
-                      <TableCell className="text-sm">{report.reporterLabel || <span className="font-mono text-xs">{shortHash(report.reporter)}</span>}</TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">{report.label ?? ""}</TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground" title={report.evidenceHash}>
+                      </td>
+                      <td className="px-3 py-2">{report.reporterLabel || <span className="font-mono text-xs">{shortHash(report.reporter)}</span>}</td>
+                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{report.label ?? ""}</td>
+                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground" title={report.evidenceHash}>
                         {shortHash(report.evidenceHash, 10, 6)}
-                      </TableCell>
-                      <TableCell>
+                      </td>
+                      <td className="px-4 py-2">
                         <ChainChip hash={report.txHash} />
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Reporters</CardTitle>
-            <CardDescription>Companies registered on the contract. Each report helps every company that checks the list.</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <section aria-labelledby="reporters-title" className="glass overflow-hidden rounded-lg">
+          <div className="flex flex-col gap-0.5 border-b border-line px-4 py-2.5">
+            <h2 id="reporters-title" className="text-[0.875rem] font-semibold tracking-[-0.01em] text-ink">
+              Reporters
+            </h2>
+            <p className="text-[0.75rem] leading-[1.125rem] text-muted-foreground">
+              Companies registered on the contract. Each report helps every company that checks the list.
+            </p>
+          </div>
+          <div className="px-4 py-3">
             {reporters.length > 0 ? (
               <ul className="flex flex-col divide-y divide-line">
                 {reporters.map((reporter) => (
-                  <li key={reporter.address} className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0">
-                    <span className="flex items-center justify-between gap-2 text-sm">
+                  <li key={reporter.address} className="flex flex-col gap-1.5 py-2 first:pt-0 last:pb-0">
+                    <span className="flex items-center justify-between gap-2 text-[0.8125rem]">
                       <span className="font-medium text-ink">{reporter.label || "Unnamed reporter"}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">
+                      <span className="font-mono text-[0.6875rem] text-muted-foreground tabular-nums">
                         {formatCount(reporter.reports)} {reporter.reports === 1 ? "report" : "reports"}
                       </span>
                     </span>
@@ -151,12 +171,12 @@ export function LedgerView() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-[0.8125rem] text-muted-foreground">
                 {data?.contract ? "No reporter registered yet." : "Reporters appear once the contract is deployed."}
               </p>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
     </main>
   );
