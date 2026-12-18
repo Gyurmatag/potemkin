@@ -1,0 +1,17 @@
+---
+description: Potemkin console and target UI design rules
+globs: web/app/**/*.tsx,web/components/**/*.tsx,web/app/globals.css,web/worker/target/**/*.tsx,decoy/src/**/*.tsx
+alwaysApply: false
+---
+
+- Follow `design/DESIGN.md` and `design/tokens.css`. Foundations: the `apple-design` and Shiwaforce design skills. Reference: `~/Desktop/mkik/gptrees-esg-asszisztens`.
+- One colour = one meaning: ok (normal / real untouched), warn (suspect), fraud (confirmed / canary fired), decoy (inside the village), chain (on-chain event).
+- Forbidden:
+  - coloured left stripes
+  - black or near-black boxes, terminal-green-on-black aesthetics
+  - countdowns or remaining-time text
+  - slogans
+  - eyebrow labels
+  - real brands
+- The target (Acme Invoices demo) and the village must render pixel-identical pages; both carry the fictional-CTF footer.
+- Inter for text, JetBrains Mono for hashes, paths and user-agents. Pill buttons, 16 px cards, soft shadow instead of border.

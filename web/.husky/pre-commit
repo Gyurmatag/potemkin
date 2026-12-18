@@ -1,0 +1,18 @@
+# Secret scan on every commit. Hooks run from the git root; the app and its tools live in web/.
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+if echo "$staged" | grep -E '(^|/)(\.dev\.vars|\.env)|\.dev\.vars$' | grep -v -E '\.example$' >/dev/null; then
+  echo "pre-commit: .dev.vars, *.dev.vars and .env files must never be committed." >&2
+  exit 1
+fi
+
+# Potemkin: the CTF solution stays local (cursor/01-skeleton.md step 2.4); fuji-wallets.dev.vars is caught above.
+if echo "$staged" | grep -E '(^|/)CTF-SOLUTION\.md$' >/dev/null; then
+  echo "pre-commit: docs/CTF-SOLUTION.md must never be committed." >&2
+  exit 1
+fi
+
+root=$(git rev-parse --show-toplevel)
+echo "$staged" | sed "s|^|$root/|" | tr '\n' '\0' | xargs -0 "$root/web/node_modules/.bin/secretlint" --maskSecrets \
+  --secretlintrc "$root/web/.secretlintrc.json" --secretlintignore "$root/web/.secretlintignore"

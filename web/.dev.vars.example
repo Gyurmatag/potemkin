@@ -1,0 +1,7 @@
+# Copy to .dev.vars (gitignored; setup.sh creates it with generated values). Never commit a key.
+CONSOLE_PASSCODE=
+SESSION_SECRET=
+XAI_API_KEY=
+LANGFUSE_PUBLIC_KEY=
+LANGFUSE_SECRET_KEY=
+MAZED_API_KEY=

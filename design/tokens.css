@@ -1,0 +1,75 @@
+/*
+ * Potemkin console design tokens for shadcn/ui (radix base, nova preset) + Tailwind CSS v4.
+ * Foundations: Shiwaforce + apple-design skills. One colour = one meaning:
+ * ok = normal / real system untouched, warn = suspect, fraud = confirmed attacker / canary fired,
+ * decoy = inside the village (shadow), chain = on-chain event. Never decorative.
+ * The target app (Acme Invoices demo) has its own small palette, see design/DESIGN.md section 2.
+ */
+
+:root {
+  --pk-ink: #151826;
+  --pk-muted: #5f6475;
+  --pk-line: #dfe1e8;
+  --pk-surface: #f4f5f8;
+
+  --pk-brand-700: #2c3a8c;
+  --pk-brand-600: #3949a8;
+  --pk-brand-50: #eceef8;
+
+  --pk-ok: #1e8e5a;
+  --pk-ok-50: #e8f5ee;
+  --pk-warn: #a55b10;
+  --pk-warn-50: #f8efe4;
+  --pk-fraud: #c63f3f;
+  --pk-fraud-50: #fbecec;
+  --pk-decoy: #6b4fa0;
+  --pk-decoy-50: #f0ecf7;
+  --pk-chain: #1f7892;
+  --pk-chain-50: #e6f2f6;
+
+  --radius: 1rem;
+  --background: #ffffff;
+  --foreground: var(--pk-ink);
+  --card: #ffffff;
+  --card-foreground: var(--pk-ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--pk-ink);
+  --primary: var(--pk-brand-700);
+  --primary-foreground: #ffffff;
+  --secondary: var(--pk-surface);
+  --secondary-foreground: var(--pk-ink);
+  --muted: var(--pk-surface);
+  --muted-foreground: var(--pk-muted);
+  --accent: var(--pk-brand-50);
+  --accent-foreground: var(--pk-brand-700);
+  --destructive: var(--pk-fraud);
+  --border: var(--pk-line);
+  --input: var(--pk-line);
+  --ring: var(--pk-brand-600);
+  --chart-1: var(--pk-ok);
+  --chart-2: var(--pk-decoy);
+  --chart-3: var(--pk-warn);
+  --chart-4: var(--pk-chain);
+  --chart-5: var(--pk-fraud);
+
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+  --ease-out-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
+  --color-ok: var(--pk-ok);
+  --color-ok-50: var(--pk-ok-50);
+  --color-warn: var(--pk-warn);
+  --color-warn-50: var(--pk-warn-50);
+  --color-fraud: var(--pk-fraud);
+  --color-fraud-50: var(--pk-fraud-50);
+  --color-decoy: var(--pk-decoy);
+  --color-decoy-50: var(--pk-decoy-50);
+  --color-chain: var(--pk-chain);
+  --color-chain-50: var(--pk-chain-50);
+  --shadow-soft: var(--shadow-soft);
+}

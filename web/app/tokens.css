@@ -1,0 +1,80 @@
+/*
+ * Potemkin design tokens (values from design/tokens.css; the variable names on the left feed
+ * shadcn/ui through app/globals.css). Foundations: Shiwaforce + apple-design skills.
+ *
+ * Every status colour carries one meaning, everywhere, and is never decoration:
+ *   ok = normal / real system untouched, warn = suspect, bad = confirmed attacker / canary fired
+ *   (design/tokens.css calls it `fraud`), decoy = inside the village (shadow), chain = on-chain event,
+ *   info = in progress. No dark mode, no black "terminal" boxes (AGENTS.md).
+ */
+
+:root {
+  color-scheme: light;
+
+  /* neutrals */
+  --ink: #151826;
+  --ink-2: #151826;
+  --muted-ink: #5f6475;
+  --line: #dfe1e8;
+  --surface: #f4f5f8;
+  --canvas: #ffffff;
+
+  /* brand (one accent) */
+  --brand-700: #2c3a8c;
+  --brand-600: #3949a8;
+  --brand-50: #eceef8;
+
+  /* status, one meaning each */
+  --ok: #1e8e5a;
+  --ok-50: #e8f5ee;
+  --bad: #c63f3f;
+  --bad-50: #fbecec;
+  --warn: #a55b10;
+  --warn-50: #f8efe4;
+  --info: #3949a8;
+  --info-50: #eceef8;
+  --chain: #1f7892;
+  --chain-50: #e6f2f6;
+  --decoy: #6b4fa0;
+  --decoy-50: #f0ecf7;
+
+  /* shadcn semantic tokens */
+  --radius: 1rem;
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--brand-700);
+  --primary-foreground: #ffffff;
+  --secondary: var(--surface);
+  --secondary-foreground: var(--ink-2);
+  --muted: var(--surface);
+  --muted-foreground: var(--muted-ink);
+  --accent: var(--brand-50);
+  --accent-foreground: var(--brand-700);
+  --destructive: var(--bad);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--brand-600);
+  --chart-1: var(--ok);
+  --chart-2: var(--decoy);
+  --chart-3: var(--warn);
+  --chart-4: var(--chain);
+  --chart-5: var(--bad);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--brand-700);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--brand-50);
+  --sidebar-accent-foreground: var(--brand-700);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--brand-600);
+
+  /* foundations */
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+  --ease-out-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+}

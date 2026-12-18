@@ -1,0 +1,28 @@
+# dependencies
+node_modules
+
+# secrets: never commit
+.dev.vars
+.dev.vars*
+!.dev.vars.example
+.env
+.env*
+!.env.example
+*.pem
+
+# build and tool output
+/dist/
+.vinext/
+.next
+next-env.d.ts
+.cloudflare/
+.wrangler/
+*.tsbuildinfo
+coverage/
+
+# OS and editors
+.DS_Store
+*.log
+
+# agent worktrees
+.claude/worktrees/

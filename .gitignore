@@ -1,0 +1,33 @@
+# secrets: never commit
+.dev.vars
+.dev.vars*
+!.dev.vars.example
+.env
+.env*
+!.env.example
+fuji-wallets.dev.vars
+*.pem
+docs/CTF-SOLUTION.md
+attacker/.env*
+
+# dependencies and build output
+node_modules
+.vinext/
+.next
+next-env.d.ts
+.cloudflare/
+.wrangler/
+dist/
+*.tsbuildinfo
+coverage/
+
+# foundry
+contracts/out/
+contracts/cache/
+
+# media, logs, OS
+brief/backup/
+attacker/runs/
+.DS_Store
+*.log
+.claude/worktrees/

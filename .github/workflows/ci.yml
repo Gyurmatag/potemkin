@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  web:
+    name: Web (secret scan, typecheck, lint, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Secret scan
+        run: npm run secrets:scan
+      # LOCAL_ONLY=1: no Cloudflare credential in CI, so the remote-only AI binding is left out.
+      - name: Typecheck, lint, tests, build
+        run: npm run check
+        env:
+          LOCAL_ONLY: "1"
+
+  decoy:
+    name: Decoy (village image app, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # Task 06 adds decoy/; until then this job passes with a note instead of failing.
+      - name: Look for the decoy app
+        id: decoy
+        working-directory: .
+        run: |
+          if [ -f decoy/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "decoy/package.json not found yet; nothing to test."
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.decoy.outputs.present == 'true'
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: decoy/package-lock.json
+      - name: npm ci, test, build
+        if: steps.decoy.outputs.present == 'true'
+        working-directory: decoy
+        run: |
+          npm ci
+          npm test --if-present
+          npm run build --if-present
+
+  contracts:
+    name: Contracts (forge build, forge test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      # Task 03 adds contracts/; until then this job passes with a note instead of failing.
+      - name: Look for the Foundry project
+        id: foundry
+        working-directory: .
+        run: |
+          if [ -f contracts/foundry.toml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "contracts/foundry.toml not found yet; nothing to build."
+          fi
+      # https://github.com/foundry-rs/foundry-toolchain (read 2026-12-18)
+      - uses: foundry-rs/foundry-toolchain@v1
+        if: steps.foundry.outputs.present == 'true'
+      - name: forge build
+        if: steps.foundry.outputs.present == 'true'
+        working-directory: contracts
+        run: forge build --sizes
+      - name: forge test
+        if: steps.foundry.outputs.present == 'true'
+        working-directory: contracts
+        run: forge test -vvv

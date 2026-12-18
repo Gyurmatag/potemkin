@@ -1,0 +1,13 @@
+---
+description: Potemkin ground rules for every change
+alwaysApply: true
+---
+
+- First step in a worktree: if `.dev.vars` is missing, run `bash .cursor/setup-worktree.sh`.
+- Read `AGENTS.md`. Check the current official docs before you build. The main agent records decisions in `docs/DECISIONS.md` (link + read date); a subagent writes its decisions, with link and read date, in its DONE file and does not edit `docs/DECISIONS.md` or `docs/SPIKES.md`.
+- Defensive only: we attack nothing but our own target. No hack-back, no capturing attacker keys.
+- Classification and confirmation are deterministic code. The model generates decoy content, it never decides who is an attacker.
+- No fakes where a real component belongs (Daytona, Grok, Fuji, DOs). If something cannot be real, say so first.
+- Secrets never leave `.dev.vars` / Worker secrets. The only planted key is the testnet canary, only inside the village.
+- Stay inside the files your task file says you own.
+- A subagent cannot ask the main agent mid-run. If you need a decision, an approval, a change to a shared file or anything outside your files, stop and return with the request in your final message.

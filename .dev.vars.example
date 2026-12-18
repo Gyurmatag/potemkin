@@ -1,0 +1,27 @@
+# Copy to .dev.vars (gitignored). Never paste these values into chat or prompts.
+# Testnet wallet keys are in fuji-wallets.dev.vars (gitignored), generated 2026-12-18.
+
+# SpaceXSI / xAI (console.x.ai > API Keys)
+XAI_API_KEY=
+# Separate key with a hard spend limit, only for our demo attacker (attacker/)
+XAI_ATTACKER_API_KEY=
+
+# Daytona (app.daytona.io > Keys)
+DAYTONA_API_KEY=
+
+# Langfuse EU (project potemkin)
+LANGFUSE_PUBLIC_KEY=
+LANGFUSE_SECRET_KEY=
+LANGFUSE_PROJECT_ID=
+LANGFUSE_BASE_URL=https://cloud.langfuse.com
+
+# Voice decoy (only if the spike passes)
+MAZED_API_KEY=
+MAZED_SHARED_SECRET=
+
+# Pre-generated the night before (never print, never regenerate)
+SESSION_SALT_SECRET=
+HONEYTOKEN_SECRET=
+REAL_FLAG=
+CONSOLE_PASSCODE=
+ATTACKER_RUNNER_TOKEN=
