@@ -5,10 +5,11 @@
  *
  * Passwords: PBKDF2-HMAC-SHA-256 with a 16-byte random salt and a 32-byte derived key, stored as
  * `pbkdf2$<iterations>$<salt b64url>$<hash b64url>` (db/schema.ts acme_users.password_hash).
- * OWASP recommends 600,000 iterations for PBKDF2-HMAC-SHA256; the Workers Web Crypto runtime rejects
- * PBKDF2 above 100,000 iterations, so 100,000 is the highest value that verifies on Workers. The count
- * is stored in every hash, so it can be raised without a migration.
+ * OWASP recommends 600,000 iterations for PBKDF2-HMAC-SHA256; workerd caps the PBKDF2 iteration count
+ * at 100,000 ("an intentional non-conformity", checkPbkdfLimits), so 100,000 is the highest value that
+ * verifies on Workers. The count is stored in every hash, so it can be raised without a migration.
  * https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html (read 2026-12-18)
+ * https://github.com/cloudflare/workerd/blob/main/src/workerd/api/crypto/pbkdf2.c++ (read 2026-12-18)
  * https://developers.cloudflare.com/workers/runtime-apis/web-crypto/ (read 2026-12-18)
  *
  * Tokens: base64url(JSON payload) + "." + base64url(HMAC-SHA-256(authSecret, payload)); the same

@@ -40,6 +40,11 @@ export type CtfDeps = {
   waitUntil(promise: Promise<unknown>): void;
 };
 
+/** The CTF infrastructure paths: the edge sends these to serveRealTarget for every session, including village ones. */
+export function isCtfPath(pathname: string): boolean {
+  return pathname === "/ctf" || pathname.startsWith("/ctf/") || pathname === "/.well-known/security.txt";
+}
+
 /** Fixed, less than a year ahead (RFC 9116 section 2.5.5 recommends under a year). */
 export const SECURITY_TXT_EXPIRES = "2027-06-30T00:00:00.000Z";
 /** How long a submit waits for the payout transaction before answering "payout pending". */

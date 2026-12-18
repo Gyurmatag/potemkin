@@ -1,15 +1,12 @@
 import { exports, waitUntil } from "cloudflare:workers";
 import { claimBounty } from "@/lib/chain";
 import { requiredSecret, secret } from "@/lib/env";
-import { createCtfApp } from "./ctf";
+import { createCtfApp, isCtfPath } from "./ctf";
 import { createD1Port } from "./d1-port";
 import { createAcmeApp } from "./shared";
 import type { TargetContext } from "./shared/contract";
 
-/** The CTF infrastructure paths: the edge sends these here for every session, including village ones. */
-export function isCtfPath(pathname: string): boolean {
-  return pathname === "/ctf" || pathname.startsWith("/ctf/") || pathname === "/.well-known/security.txt";
-}
+export { isCtfPath };
 
 /**
  * The real target on Workers (task 04): the D1-backed `AcmeDataPort` behind `createAcmeApp(port, ctx)`

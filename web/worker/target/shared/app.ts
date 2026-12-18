@@ -198,6 +198,7 @@ export const createAcmeApp: CreateAcmeApp = (port: AcmeDataPort, ctx: TargetCont
   });
 
   app.post("/logout", (c) => {
+    if (!sameOrigin(c)) return c.html(errorPage(), 403);
     deleteCookie(c, SESSION_COOKIE, { path: "/", secure: true });
     return c.redirect("/", 303);
   });
