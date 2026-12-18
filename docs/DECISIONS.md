@@ -241,7 +241,7 @@ The Potemkin app starts from the deployed base. These decisions stay valid unles
 
 ### S11. Submission and challenges (cursoraustria.com)
 - **Facts:** build 12:00-18:00, submission "open until 18:00" (one per team, a public GitHub repo, about ten questions, three or four of them on how it was built with Grok Build), judging from 18:00, winners and demos at 20:00. Prizes: 1st place EUR 1,500 ("Every project competes for it"), plus "Pick a challenge on top": Mazed EUR 1,000 + credits, Beyond the Terminal EUR 1,000, Onchain agents EUR 500. The page names no rule on commit history or code written before 12:00.
-- **Decision (proposed, Gyuri decides):** Onchain agents as our one challenge (canary wallets, `ThreatLedger`, `BountyVault`; no new account needed). Mazed only if the voice decoy runs by 15:00. Beyond the Terminal is a stretch goal.
+- **Decision (Gyuri, 2026-12-18):** we go for all three challenges on top of 1st place (he expects several can be picked): Onchain agents (live on Fuji, S14), Mazed (the Percept-1 voice decoy, S10) and Beyond the Terminal (findings from confirmed attacks, shared between the team in the console and the team's coding agent over an MCP server). The core product comes first; the voice decoy is still cut first at 16:00 if it is not running.
 - **Docs:** https://www.cursoraustria.com/ · https://www.cursoraustria.com/submit
 - **Read:** 2026-12-18
 

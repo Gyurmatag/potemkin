@@ -87,10 +87,10 @@ Rétegek:
 ## Challenge-ek (cursoraustria.com, 2026-12-18)
 
 - **1. díj (EUR 1 500), mindenki versenyez érte:** "The best AI agent overall". A teljes Potemkin.
-- **Egy challenge választható pluszban** ("Pick a challenge on top"):
-  - **Onchain agents (EUR 500):** canary walletek, `ThreatLedger` két riportolóval, `BountyVault`, ami megjelölt címnek nem fizet. Javasolt választás, új fiók nem kell.
-  - **Mazed (EUR 1 000 + kredit):** csak a Percept-1 hangcsalival (S10).
-  - **Beyond the Terminal (EUR 1 000):** stretch, ha marad idő.
+- **Mindhárom challenge-et visszük** (Gyuri döntése: valószínűleg több is választható):
+  - **Onchain agents (EUR 500):** canary walletek, `ThreatLedger` két riportolóval, `BountyVault`, ami megjelölt címnek nem fizet. Élesben fut a Fujin (DECISIONS S14).
+  - **Mazed (EUR 1 000 + kredit), "see and talk":** a Percept-1 az Acme help desk csali egy LiveKit szobában; a hívó a támadónk Grok hang-agentje vagy egy zsűritag kamerával. LiveKit fiók és a Percept-1 Python plugin kell (S10).
+  - **Beyond the Terminal (EUR 1 000), "shared workspace for a team and its AI coding agents":** minden megerősített támadásból egy finding lesz (mit próbált az agent, melyik kérés működött a faluban, a teljes nyom). A csapat a konzolban látja, a csapat kódoló agentje (Grok Build, Cursor) egy MCP szerveren veszi fel és javítja, és a konzol mutatja, ki dolgozik rajta. Építés a mag után.
 - **Beküldés:** 18:00-ig, nyilvános GitHub repó, kb. tíz kérdés, ebből 3-4 a Grok Build használatáról. Zsűrizés 18:00-tól, győztesek és demók 20:00-kor.
 
 ## Szponzorok és szerepük
