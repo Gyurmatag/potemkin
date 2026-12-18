@@ -9,3 +9,6 @@ out/
 # Never commit keys
 .env
 .env.*
+
+# forge lock file written during a broadcast
+*.recovery.lock

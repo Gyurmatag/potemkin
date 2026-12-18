@@ -255,3 +255,10 @@ The Potemkin app starts from the deployed base. These decisions stay valid unles
 - **Finding:** the Claude Code agent asked to build the attacker harness (a tool loop with HTTP and a wallet tool) was stopped by Anthropic's safeguards. We do not reword or route around that.
 - **Decision:** our attacker (`attacker/`, cursor/08 sections 1-4) is built with Grok Build, as the starter prompt planned ("később grok builddel átveszem"). It still runs only against potemkin-ctf.shiwa.io, in a container, and every live run needs Gyuri's go. The submission's Grok Build questions describe this.
 - **Read:** 2026-12-18
+
+### S14. ThreatLedger and BountyVault on Fuji (Gyuri's go, 2026-12-18)
+- **Done:** `forge script script/Deploy.s.sol --rpc-url fuji` simulated first, then broadcast with `--broadcast --slow`, signed by OPERATOR (key from `fuji-wallets.dev.vars`, checked to derive to `0x601f…F98`, never printed). Fees were about 6e-10 AVAX at a 160 wei gas price. Addresses and on-chain state are in `docs/WALLETS.md`; `cloudflare.config.ts` carries both addresses; `/status` checks them live.
+- **Broadcast log is committed:** `contracts/broadcast/Deploy.s.sol/43113/` holds only public chain data (forge writes the "sensitive values" to the git-ignored `cache/`; the logs were checked not to contain the key). Its transaction hashes match the strict 0x+64-hex pattern, so `contracts/broadcast/` is excluded from secretlint; dry runs stay ignored.
+- **Not done yet:** source verification on Routescan/Snowtrace (it publishes the source; waits for Gyuri's go), the production Worker redeploy that makes the addresses live on potemkin.shiwa.io (needs approval).
+- **Docs:** https://getfoundry.sh/guides/scripting-with-solidity · https://build.avax.network/docs/tooling/foundry
+- **Read:** 2026-12-18

@@ -1,11 +1,14 @@
 import { generateText } from "ai";
 import { env, exports } from "cloudflare:workers";
-import { createPublicClient, erc20Abi, formatEther, formatUnits, http, type Address } from "viem";
+import { createPublicClient, erc20Abi, formatEther, formatUnits, http, isAddress, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { avalancheFuji } from "viem/chains";
 import { configuredRoute, getGrok, grokModelId, type AiRoute } from "@/lib/ai/model";
 import { isRequiredSecret, secret, secretPresence } from "@/lib/env";
 import { startTrace } from "@/lib/obs/langfuse";
+import { bountyVaultAbi } from "@/lib/chain/abi/bounty-vault";
+import { threatLedgerAbi } from "@/lib/chain/abi/threat-ledger";
+import { CHAIN_SIGNERS } from "@/lib/types";
 
 /**
  * Real checks against the real bindings and services (cursor/01-skeleton.md step 5). Nothing here is
@@ -164,6 +167,32 @@ export async function chainChecks(): Promise<CheckResult[]> {
       const { address } = await exports.ChainWriter.getByName("reporter-2").ping();
       return avaxLine(client, address, "send it gas from OPERATOR");
     }),
+    timed("threat-ledger", "ThreatLedger contract", "chain", async () => {
+      const ledger = contractAddress(env.THREAT_LEDGER_ADDRESS, "THREAT_LEDGER_ADDRESS");
+      const signers = await Promise.all(CHAIN_SIGNERS.map((name) => exports.ChainWriter.getByName(name).ping()));
+      const [code, ...names] = await Promise.all([
+        client.getCode({ address: ledger }),
+        ...signers.map(({ address }) =>
+          client.readContract({ address: ledger, abi: threatLedgerAbi, functionName: "reporterName", args: [address] }),
+        ),
+      ]);
+      if (!code || code === "0x") throw new Error(`No contract at ${short(ledger)}.`);
+      const missing = signers.filter((_, i) => !names[i]);
+      if (missing.length) throw new Error(`${missing.map((s) => short(s.address)).join(", ")} not registered as reporter.`);
+      return `${short(ledger)}: reporters ${names.map((n) => `"${n}"`).join(", ")}.`;
+    }),
+    timed("bounty-vault", "BountyVault contract", "chain", async () => {
+      const vault = contractAddress(env.BOUNTY_VAULT_ADDRESS, "BOUNTY_VAULT_ADDRESS");
+      const ledger = contractAddress(env.THREAT_LEDGER_ADDRESS, "THREAT_LEDGER_ADDRESS");
+      const reads = await Promise.all([
+        client.readContract({ address: vault, abi: bountyVaultAbi, functionName: "ledger" }),
+        client.readContract({ address: env.EURC_ADDRESS as Address, abi: erc20Abi, functionName: "balanceOf", args: [vault] }),
+      ]);
+      const [readsLedger, balance] = reads;
+      if (readsLedger.toLowerCase() !== ledger.toLowerCase()) throw new Error(`Reads ledger ${short(readsLedger)}, expected ${short(ledger)}.`);
+      if (balance === BigInt(0)) throw new Error(`${short(vault)} holds 0 EURC: fund it from OPERATOR.`);
+      return `${short(vault)}: ${formatUnits(balance, 6)} EURC for bounties, reads ${short(ledger)}.`;
+    }),
   ]);
 }
 
@@ -183,6 +212,11 @@ async function eurcLine(client: ReturnType<typeof fujiClient>, address: Address)
   if (balance === BigInt(0)) throw new Error(`${short(address)} has 0 EURC: fund it from the Circle faucet.`);
   // EURC has 6 decimals (formatUnits(x, 6), never formatEther).
   return `${short(address)}: ${formatUnits(balance, 6)} EURC.`;
+}
+
+function contractAddress(value: string, name: string): Address {
+  if (!isAddress(value)) throw new Error(`${name} is not set (deploy with contracts/script/Deploy.s.sol).`);
+  return value;
 }
 
 /** The single Theater instance (also the /status cache). */

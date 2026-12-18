@@ -140,8 +140,9 @@ export default defineConfig((ctx) => {
         FUJI_RPC_URL: bindings.text("https://api.avax-test.network/ext/bc/C/rpc"),
         EURC_ADDRESS: bindings.text("0x5E44db7996c682E92a960b65AC713a54AD815c6B"),
         // Filled after task 03 deploys the contracts (ask Gyuri first).
-        THREAT_LEDGER_ADDRESS: bindings.text(""),
-        BOUNTY_VAULT_ADDRESS: bindings.text(""),
+        // Deployed to Fuji 2026-12-18 (contracts/broadcast/Deploy.s.sol/43113/run-latest.json, DECISIONS S14).
+        THREAT_LEDGER_ADDRESS: bindings.text("0x9bDD9d5B5878A140ecA6BC6717E0C3a1f961718E"),
+        BOUNTY_VAULT_ADDRESS: bindings.text("0x80e5aad2D78827DA24c99a6529bDC03e30ab2141"),
         // Public address of the second demo reporter ("Partner company (demo)"), docs/WALLETS.md.
         REPORTER_2_ADDRESS: bindings.text("0x5e9D825bD0C4e8108DC102D16Aa700DA31481203"),
         // Parameters (ARCHITECTURE 11): hackathon values, not a weaker design.
