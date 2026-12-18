@@ -80,8 +80,12 @@
   --info: var(--brand-ink);
   --info-50: var(--brand-tint);
 
-  /* shadcn semantic tokens */
-  --radius: 1rem;
+  /* the front: dashed strokes mark what belongs to the village (decoy), solid strokes the real system */
+  --front-line: rgba(199, 125, 255, 0.55);
+  --front-line-soft: rgba(199, 125, 255, 0.32);
+
+  /* shadcn semantic tokens: 12 px panels, an operations console is dense, not soft */
+  --radius: 0.75rem;
   --background: var(--canvas);
   --foreground: var(--ink);
   --card: var(--glass);
@@ -120,6 +124,7 @@
 
   /* depth */
   --shadow-card: inset 0 1px 0 var(--highlight), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
+  --header-h: 3rem;
 
   /* motion: critically damped, no overshoot */
   --ease-out-apple: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -133,6 +138,8 @@
   :root {
     --line: rgba(148, 163, 255, 0.34);
     --line-strong: rgba(148, 163, 255, 0.5);
+    --front-line: rgba(199, 125, 255, 0.85);
+    --front-line-soft: rgba(199, 125, 255, 0.6);
     --muted-ink: #b4bbdb;
     --faint: #9aa3c7;
     --brand-glow: transparent;

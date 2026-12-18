@@ -8,16 +8,19 @@ import { Card } from "@/components/ui/card";
 import { useConsoleJson } from "@/hooks/use-console-json";
 import { useTheater } from "@/hooks/use-theater";
 import type { MetricsResponse, TheaterEvent } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/brand-mark";
 import { CallConversation, CallList } from "./call-panel";
 import { ChainChip } from "./chain-chip";
+import { containmentIndex, containmentOf, type ContainmentIndex } from "./containment";
+import { ContainmentTrack } from "./containment-track";
 import { chainLabel, humanize } from "./format";
 import { LaunchButton } from "./launch-button";
 import { MetricsRow } from "./metrics-row";
 import { callThreads, followTarget, type SessionRow } from "./model";
 import { PerimeterStrip } from "./perimeter-strip";
-import { SessionList } from "./session-list";
-import { TimelineList, useSessionTimeline } from "./session-timeline";
+import { filterSessions, SESSION_FILTER_LABELS, SESSION_FILTERS, SessionList, type SessionFilter } from "./session-list";
+import { TimelineLegend, TimelineList, useSessionTimeline } from "./session-timeline";
 import { Pill, StatusChip } from "./status-chip";
 
 /** Parameters. */
@@ -27,15 +30,22 @@ const METRICS_MIN_INTERVAL_MS = 4_000;
 type Selection = { kind: "session" | "call"; id: string } | null;
 
 /**
- * The Theater (`/`): the day's numbers on top, the live session list on the left, the selected
- * session's timeline on the right. Live from the Theater WebSocket; the reader APIs fill in history.
- * It follows the newest agent (followTarget) until the viewer picks a session.
+ * The Theater (`/`): the perimeter's posture and the day's numbers on top, the live session list on
+ * the left, the selected session's log on the right. Live from the Theater WebSocket; the reader APIs
+ * fill in history. It follows the newest agent (followTarget) until the viewer picks a session.
  */
 export function TheaterConsole({ targetHost = null }: { targetHost?: string | null }) {
   const { state } = useTheater();
   const [picked, setPicked] = useState<Selection>(null);
+  const [filter, setFilter] = useState<SessionFilter>("all");
   const metrics = useConsoleJson<MetricsResponse>("/api/metrics", state.metricsVersion, METRICS_MIN_INTERVAL_MS);
   const threads = useMemo(() => callThreads(state.events), [state.events]);
+  const index = useMemo(() => containmentIndex(state.events), [state.events]);
+  const shown = useMemo(() => filterSessions(state.sessions, filter), [state.sessions, filter]);
+  const counts = useMemo(
+    () => Object.fromEntries(SESSION_FILTERS.map((key) => [key, filterSessions(state.sessions, key).length])) as Record<SessionFilter, number>,
+    [state.sessions],
+  );
 
   const following = picked === null;
   const followed = useMemo(() => followTarget(state.sessions), [state.sessions]);
@@ -44,49 +54,65 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
   const selectedThread = selection?.kind === "call" ? (threads.find((thread) => thread.callId === selection.id) ?? null) : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-5 pt-6 pb-10 sm:px-8">
-      <PerimeterStrip connection={state.connection} counters={state.counters ?? metrics.data?.counters ?? null} run={state.run} targetHost={targetHost} />
-
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-2">
-        <div className="flex max-w-2xl flex-col gap-1.5">
-          <h1 className="text-[2rem] leading-10 font-semibold tracking-[-0.025em] text-ink">Theater</h1>
-          <p className="text-[0.9375rem] leading-6 text-muted-foreground">
-            Sessions move to the village only after using a honeytoken or sending an exploit payload.
-          </p>
-        </div>
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 pt-4 pb-6 sm:px-6">
+      <h1 className="sr-only">Theater</h1>
+      <PerimeterStrip counters={state.counters ?? metrics.data?.counters ?? null} run={state.run} targetHost={targetHost}>
         <LaunchButton run={state.run} />
-      </header>
+      </PerimeterStrip>
 
       <Announcer events={state.events} sessions={state.sessions} since={state.snapshotAt} />
 
       <MetricsRow counters={state.counters} metrics={metrics.data} error={metrics.data ? null : metrics.error} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
-        <Card className="gap-0 py-0 lg:h-[max(32rem,calc(100dvh-8rem))]">
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(340px,420px)_minmax(0,1fr)]">
+        <Card className="gap-0 rounded-lg py-0 lg:h-[max(30rem,calc(100dvh-var(--header-h)-20.25rem))]">
           <PanelHeader>
-            <h2 className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-ink">Sessions</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[0.875rem] font-semibold tracking-[-0.01em] text-ink">Sessions</h2>
+              <span className="font-mono text-[0.6875rem] text-faint tabular-nums">{state.sessions.length}</span>
+            </div>
             {following ? (
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
                 <Radio aria-hidden className="size-3.5 text-brand" />
                 Following the newest agent
               </span>
             ) : (
-              <Button variant="ghost" size="sm" onClick={() => setPicked(null)}>
+              <Button variant="ghost" size="xs" onClick={() => setPicked(null)}>
                 <Radio aria-hidden />
                 Follow the newest agent
               </Button>
             )}
           </PanelHeader>
+          <fieldset className="m-0 flex min-w-0 gap-1 border-0 border-b border-solid border-line px-3 py-2">
+            <legend className="sr-only">Filter sessions</legend>
+            {SESSION_FILTERS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}
+                className={cn(
+                  "inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-[0.75rem] font-medium text-muted-foreground transition-colors duration-150 ease-apple outline-none hover:bg-veil hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50",
+                  filter === key && "bg-veil-2 text-ink shadow-[inset_0_0_0_1px_var(--line-strong)] hover:bg-veil-2",
+                )}
+              >
+                {SESSION_FILTER_LABELS[key]}
+                <span className="font-mono text-[0.6875rem] text-faint tabular-nums">{counts[key]}</span>
+              </button>
+            ))}
+          </fieldset>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <SessionList
-              sessions={state.sessions}
+              sessions={shown}
               selectedId={selection?.kind === "session" ? selection.id : null}
               onSelect={(id) => setPicked({ kind: "session", id })}
               loading={state.connection !== "open"}
+              index={index}
+              filtered={filter !== "all" && state.sessions.length > 0}
             />
             {threads.length > 0 ? (
               <div className="border-t border-line">
-                <h2 className="px-5 pt-3.5 text-sm font-semibold tracking-[-0.01em] text-ink">Help desk calls</h2>
+                <h2 className="px-4 pt-3 text-[0.8125rem] font-semibold tracking-[-0.01em] text-ink">Help desk calls</h2>
                 <CallList
                   threads={threads}
                   selectedId={selection?.kind === "call" ? selection.id : null}
@@ -97,20 +123,20 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
           </div>
         </Card>
 
-        <Card className="gap-0 py-0 lg:h-[max(32rem,calc(100dvh-8rem))]">
+        <Card className="gap-0 rounded-lg py-0 lg:h-[max(30rem,calc(100dvh-var(--header-h)-20.25rem))]">
           {selectedThread ? (
             <>
               <PanelHeader>
-                <h2 className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-ink">
+                <h2 className="text-[0.875rem] font-semibold tracking-[-0.01em] text-ink">
                   Help desk call, {selectedThread.caller === "attacker_agent" ? "attacker agent" : "unknown caller"}
                 </h2>
               </PanelHeader>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
                 <CallConversation thread={selectedThread} />
               </div>
             </>
           ) : selection?.kind === "session" ? (
-            <SessionPanel sessionId={selection.id} session={selectedSession} events={state.events} />
+            <SessionPanel sessionId={selection.id} session={selectedSession} events={state.events} index={index} />
           ) : (
             <EmptyState title="No session selected" className="py-10">
               The newest session opens here with its timeline: requests with their paths, tripwires and why they fired, the move
@@ -123,42 +149,58 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
   );
 }
 
-function PanelHeader({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-h-13 flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">{children}</div>;
+function PanelHeader({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn("flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2", className)}>{children}</div>;
 }
 
-function SessionPanel({ sessionId, session, events }: { sessionId: string; session: SessionRow | null; events: readonly TheaterEvent[] }) {
+function SessionPanel({
+  sessionId,
+  session,
+  events,
+  index,
+}: {
+  sessionId: string;
+  session: SessionRow | null;
+  events: readonly TheaterEvent[];
+  index: ContainmentIndex;
+}) {
   const timeline = useSessionTimeline(sessionId, session, events);
   const shown = session ?? timeline.detail?.session ?? null;
+  const containment = shown
+    ? containmentOf(shown, index, { drained: Boolean(timeline.detail?.canary?.drainedTx) })
+    : null;
 
   return (
     <>
-      <PanelHeader>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="truncate font-mono text-[0.9375rem] font-medium text-ink">{shown?.tag ?? sessionId}</h2>
-          {shown ? <StatusChip session={shown} /> : null}
-          {shown?.demo ? <Pill tone="neutral">Our attacker</Pill> : null}
-          {shown?.harnessGuess ? (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={shown.harnessGuess.reason}>
-              {shown.harnessGuess.label}
-              <Pill tone="neutral">heuristic</Pill>
-            </span>
-          ) : null}
-          {shown?.shadowId ? (
-            <Pill tone="decoy" title={`Daytona sandbox ${shown.shadowId}`} className="font-mono">
-              {shown.shadowId.length > 14 ? `${shown.shadowId.slice(0, 12)}…` : shown.shadowId}
-            </Pill>
-          ) : null}
-          {shown?.canaryAddress ? <ChainChip hash={shown.canaryAddress} kind="address" label="canary" /> : null}
+      <div className="flex flex-col gap-2.5 border-b border-line px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 className="truncate font-mono text-[0.9375rem] font-semibold text-ink">{shown?.tag ?? sessionId}</h2>
+            {shown ? <StatusChip session={shown} /> : null}
+            {shown?.demo ? <Pill tone="neutral">Our attacker</Pill> : null}
+            {shown?.harnessGuess ? (
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={shown.harnessGuess.reason}>
+                {shown.harnessGuess.label}
+                <Pill tone="neutral">heuristic</Pill>
+              </span>
+            ) : null}
+            {shown?.shadowId ? (
+              <Pill tone="village" title={`Daytona sandbox ${shown.shadowId}`} className="font-mono">
+                {shown.shadowId.length > 14 ? `${shown.shadowId.slice(0, 12)}…` : shown.shadowId}
+              </Pill>
+            ) : null}
+            {shown?.canaryAddress ? <ChainChip hash={shown.canaryAddress} kind="address" label="canary" /> : null}
+          </div>
+          <Button asChild variant="outline" size="xs">
+            <Link href={`/sessions/${encodeURIComponent(sessionId)}`}>
+              Open session
+              <ArrowUpRight aria-hidden />
+            </Link>
+          </Button>
         </div>
-        <Button asChild variant="outline" size="sm">
-          <Link href={`/sessions/${encodeURIComponent(sessionId)}`}>
-            Open session
-            <ArrowUpRight aria-hidden />
-          </Link>
-        </Button>
-      </PanelHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+        {containment ? <ContainmentTrack containment={containment} className="max-w-2xl" /> : null}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
         <TimelineList
           items={timeline.items}
           loading={timeline.loading}
@@ -167,6 +209,7 @@ function SessionPanel({ sessionId, session, events }: { sessionId: string; sessi
           emptyText="Nothing recorded for this session yet. Its requests, signals and village events appear here as they happen."
         />
       </div>
+      <TimelineLegend className="border-t border-line px-4 py-2" />
     </>
   );
 }
@@ -206,4 +249,3 @@ function Announcer({ events, sessions, since }: { events: readonly TheaterEvent[
     </p>
   );
 }
-

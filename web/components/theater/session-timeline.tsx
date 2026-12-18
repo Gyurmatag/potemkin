@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/brand-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConsoleJson } from "@/hooks/use-console-json";
 import type { SessionDetailResponse, TheaterEvent } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { chainMatcher, liveItems, mergeTimeline, recordItems, type SessionRow, type TimelineItem } from "./model";
 import { TimelineRow } from "./timeline-row";
 
@@ -67,11 +68,8 @@ export function TimelineList({
           History could not be loaded ({error}); showing the live events only.
         </p>
       ) : null}
-      {/* the rail: 1 px, through the centre of every row's node (Row: px-2 + a 1rem node column) */}
-      <ol
-        aria-label="Timeline, newest first"
-        className="relative flex flex-col gap-0.5 before:absolute before:inset-y-3 before:left-[15.5px] before:w-px before:bg-[linear-gradient(to_bottom,var(--line-strong),var(--line)_70%,transparent)]"
-      >
+      {/* each row draws its own piece of the rail, so the rail stays continuous through dashed village rows */}
+      <ol aria-label="Timeline, newest first" className="flex flex-col gap-px overflow-hidden">
         {newestFirst.map((item) => (
           <li key={item.key} className="enter-row">
             <TimelineRow item={item} />
@@ -84,5 +82,35 @@ export function TimelineList({
         </p>
       ) : null}
     </>
+  );
+}
+
+/** The key to the log, in the words of the house language: solid is real, dashed is a front. */
+export function TimelineLegend({ className }: { className?: string }) {
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.6875rem] text-muted-foreground", className)}>
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden className="real-line h-2.5 w-4 rounded-[3px]" />
+        Real system
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden className="front h-2.5 w-4 rounded-[3px] bg-decoy-tint" />
+        Village (decoy)
+      </span>
+      <span aria-hidden className="h-3 w-px bg-line" />
+      <LegendDot className="bg-warn">Suspect</LegendDot>
+      <LegendDot className="bg-bad">Confirmed or canary drained</LegendDot>
+      <LegendDot className="bg-decoy-hot">Generated now</LegendDot>
+      <LegendDot className="bg-chain">On chain</LegendDot>
+    </div>
+  );
+}
+
+function LegendDot({ className, children }: { className: string; children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span aria-hidden className={cn("size-2 rounded-full", className)} />
+      {children}
+    </span>
   );
 }

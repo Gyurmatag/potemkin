@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef } from "react";
-import { initialTheaterState, theaterReducer, type SessionRow } from "@/components/theater/model";
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from "react";
+import { initialTheaterState, theaterReducer, type SessionRow, type TheaterState } from "@/components/theater/model";
 import type { TheaterEvent } from "@/lib/types";
 
 /** Parameters. The Theater auto-answers "ping" with "pong" without waking (Hibernation API). */
@@ -12,13 +12,38 @@ const BASE_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 15_000;
 const UNCOUNTED_RELOAD_MS = 3_000;
 
+export type TheaterFeed = {
+  state: TheaterState;
+  reloadSessions: () => Promise<void>;
+  /** False while signed out: no socket is opened and the header shows no stream state. */
+  enabled: boolean;
+};
+
+const TheaterContext = createContext<TheaterFeed | null>(null);
+
+/**
+ * One live feed for the whole console (app/layout.tsx): the ops header shows its connection state and
+ * every screen reads the same state, so moving between screens never reconnects or re-snapshots.
+ */
+export function TheaterProvider({ enabled, children }: { enabled: boolean; children: React.ReactNode }) {
+  const { state, reloadSessions } = useTheaterFeed(enabled);
+  const value = useMemo<TheaterFeed>(() => ({ state, reloadSessions, enabled }), [state, reloadSessions, enabled]);
+  return createElement(TheaterContext.Provider, { value }, children);
+}
+
+export function useTheater(): TheaterFeed {
+  const feed = useContext(TheaterContext);
+  if (!feed) throw new Error("useTheater needs the TheaterProvider from app/layout.tsx.");
+  return feed;
+}
+
 /**
  * The console's live feed: one WebSocket to /api/theater/ws (snapshot on connect, then every
  * TheaterEvent), reconnecting with exponential backoff and full jitter, plus one read of
  * /api/sessions for the history the snapshot does not carry. No polling.
  * https://developers.cloudflare.com/durable-objects/best-practices/websockets/ (read 2026-12-18)
  */
-export function useTheater() {
+function useTheaterFeed(enabled: boolean) {
   const [state, dispatch] = useReducer(theaterReducer, initialTheaterState);
   const sessionsAbort = useRef<AbortController | null>(null);
 
@@ -37,6 +62,7 @@ export function useTheater() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     let disposed = false;
     let attempt = 0;
     let socket: WebSocket | null = null;
@@ -119,7 +145,7 @@ export function useTheater() {
       sessionsAbort.current?.abort();
       dispatch({ type: "connection", status: "closed" });
     };
-  }, [loadSessions]);
+  }, [loadSessions, enabled]);
 
   // Sessions that arrived on the stream without a request count: read the list once more (debounced),
   // once per new set of such sessions, never on a timer loop.
@@ -128,10 +154,10 @@ export function useTheater() {
     .map((session) => session.id)
     .join(",");
   useEffect(() => {
-    if (!uncounted) return;
+    if (!uncounted || !enabled) return;
     const timer = setTimeout(() => void loadSessions(), UNCOUNTED_RELOAD_MS);
     return () => clearTimeout(timer);
-  }, [uncounted, loadSessions]);
+  }, [uncounted, loadSessions, enabled]);
 
   return { state, reloadSessions: loadSessions };
 }

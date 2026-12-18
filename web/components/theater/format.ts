@@ -16,6 +16,13 @@ const clock = new Intl.DateTimeFormat(LOCALE, {
   hour12: false,
   timeZone: TIME_ZONE,
 });
+const utcClock = new Intl.DateTimeFormat(LOCALE, {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+  timeZone: "UTC",
+});
 const dateTime = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",
   month: "short",
@@ -63,6 +70,10 @@ export function formatDuration(totalSeconds: number): string {
 
 export function formatClock(epochMs: number): string {
   return clock.format(epochMs);
+}
+
+export function formatUtcClock(epochMs: number): string {
+  return utcClock.format(epochMs);
 }
 
 export function formatDateTime(epochMs: number): string {

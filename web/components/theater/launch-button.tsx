@@ -56,7 +56,7 @@ export function LaunchButton({ run }: { run: RunState }) {
   const label = run?.state === "running" ? "Attack running" : run?.state === "pending" ? "Attack queued" : sending ? "Launching…" : "Launch an attacker";
 
   return (
-    <Button size="lg" className="h-10 px-4 text-[0.9375rem]" onClick={() => void launch()} disabled={busy || sending} aria-live="polite">
+    <Button className="h-8 px-3.5 text-[0.8125rem]" onClick={() => void launch()} disabled={busy || sending} aria-live="polite">
       {busy ? <span aria-hidden className="size-2 animate-pulse rounded-full bg-white/85" /> : <Play aria-hidden />}
       {label}
     </Button>
