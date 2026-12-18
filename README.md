@@ -12,7 +12,7 @@ Potemkin sits in front of a web app on Cloudflare Workers and watches every clie
 
 | What | URL | Access |
 |---|---|---|
-| Console (product page signed out, Theater signed in) | https://potemkin.shiwa.io | Log in with an email code. Accounts can read the console; actions (launching our attacker, claiming findings, paid checks) need the operator access code. |
+| Console (product page signed out, Theater signed in) | https://potemkin.shiwa.io | Sign up with any email address: a six-digit code arrives in seconds, no password. Accounts see the whole console, live, and add their own sites; actions (launching our attacker, claiming findings, paid checks) need the operator access code. |
 | Live demo: the latest real run of our self-test attacker | https://potemkin.shiwa.io/demo | Public. Reads [`GET /api/demo/live`](web/app/api/demo/live/route.ts) every 2 s; never a replay. |
 | Status: a live check of every binding and integration ([`web/lib/health.ts`](web/lib/health.ts)) | https://potemkin.shiwa.io/status (JSON: https://potemkin.shiwa.io/api/status) | Public. Real calls: a Grok generation through AI Gateway (cached 60 s), the Langfuse API and one OTLP trace, a D1 query, an R2 write-read-delete round trip, both Durable Objects, Fuji reads (chain id, balances, contract state). Key checks only, nothing started: Daytona (lists sandboxes), Mazed Percept-1 (health and a key probe that opens no session), Olostep (credits), Apify (account). |
 | Protected target: Acme Invoices (demo), a fictional app | https://potemkin-ctf.shiwa.io (rules: `/ctf`, agent guide: `/llms.txt`) | Public. It says in its footer, on `/ctf` and in `/llms.txt` that it contains decoys. |
@@ -29,8 +29,21 @@ git log --grep='Co-Authored-By: Grok Build' --oneline                           
 (cd web && npm ci && npx vitest run tests/edge-classify.test.ts tests/village-keeper-agent.test.ts tests/findings-mcp.test.ts)
 ```
 
+## Screenshots
+
+Production, 2026-12-18, real sessions (the operator's email is blurred).
+
+| | |
+|---|---|
+| ![Product page](docs/screenshots/landing.jpg) **Product page.** What it does, plans and sign-up. | ![Theater](docs/screenshots/theater.jpg) **Theater.** Every session live: real app or village, self-test, attacker cost. |
+| ![A session moved into its own Daytona sandbox](docs/screenshots/session-village.jpg) **A confirmed session.** An exploit payload confirmed it; it was moved into its own Daytona sandbox, with a funded canary wallet. | ![A voice call to the help desk](docs/screenshots/session-voice.jpg) **A phone call.** The Percept-1 help desk handed out a planted code; the call turned suspect. |
+| ![Sites](docs/screenshots/sites.jpg) **Sites.** Add a site, copy its one-line tag, send a test probe. | ![Findings](docs/screenshots/findings.jpg) **Findings.** Each confirmed attack opens one; the coding agent claims and resolves it over MCP. |
+| ![Ledger](docs/screenshots/ledger.jpg) **Ledger.** ThreatLedger and BountyVault on Avalanche Fuji, read live. | ![Status](docs/screenshots/status.jpg) **Status.** A live check of every binding and integration. |
+| ![Settings](docs/screenshots/settings.jpg) **Settings.** Hosted key, or your own xAI key, stored encrypted. | |
+
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [One attack, end to end](#one-attack-end-to-end)
 - [How it maps to the judging](#how-it-maps-to-the-judging)
