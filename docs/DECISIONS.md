@@ -2,7 +2,7 @@
 
 Every decision links to the official documentation it follows and the date the page was read. Newest at the bottom. Use what the docs recommend now, never legacy; if something cannot be real, say so here first. Researched on 2026-12-18 before any code existed.
 
-## Platform (same base as Pfand and the MKIK repo)
+## Platform (same base as the MKIK repo)
 
 ### D1. vinext + cf CLI + custom Worker entry
 - **Stack:** vinext 1.4.9 (`npm create vinext-app@latest web`), `cloudflare.config.ts` with `cf/config`, Cloudflare Vite plugin v2, deploy `npx @vinext/cloudflare deploy`, secrets `npx cf deploy --prebuilt --secrets-file .dev.vars`.
@@ -180,18 +180,18 @@ The Potemkin app starts from the deployed base. These decisions stay valid unles
 
 ### S1. Base resources are reused; names differ from the plan
 - **Decision:** task 01 step 0: the Worker stays `vienna-hackathon` (a new name would be a new Worker) and serves `potemkin.shiwa.io`, `potemkin-ctf.shiwa.io` and `vienna.shiwa.io`. D1 `vienna-hackathon-db` (EU), R2 `vienna-hackathon-evidence` (EU) and AI Gateway `vienna-hackathon` are the base's. Wherever the plan says `potemkin-db`, `potemkin-evidence` or `gateway("potemkin")` (D5), read these names. The base's `Room` Durable Object stays exported (it is deployed with storage).
-- **Consequence:** deploying Potemkin replaces the base app on `vienna.shiwa.io` (same Worker). The Pfand skeleton is parked and was never migrated remotely, so the shared D1 has no conflicting tables; Potemkin's migration `20261218100741_potemkin_init` is the first remote one (applied 2026-12-18 with Gyuri's go).
+- **Consequence:** deploying Potemkin replaces the base app on `vienna.shiwa.io` (same Worker). No other app had applied a remote migration to the shared D1, so it has no conflicting tables; Potemkin's migration `20261218100741_potemkin_init` is the first remote one (applied 2026-12-18 with Gyuri's go).
 - **Docs:** https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
 - **Read:** 2026-12-18
 
 ### S2. Secrets merged into `web/.dev.vars` by a script that prints names only
-- **Decision:** `web/scripts/merge-dev-vars.mjs` takes the names from `cloudflare.config.ts` and the values from `../.dev.vars` and `../fuji-wallets.dev.vars` (mode 0600, never prints a value, an empty value never overwrites a set one). Unlike Pfand, `CONSOLE_PASSCODE` comes from the root file (pre-generated, REGGEL-TEENDOK.md); only the base's `SESSION_SECRET` is kept.
+- **Decision:** `web/scripts/merge-dev-vars.mjs` takes the names from `cloudflare.config.ts` and the values from `../.dev.vars` and `../fuji-wallets.dev.vars` (mode 0600, never prints a value, an empty value never overwrites a set one). `CONSOLE_PASSCODE` comes from the root file (pre-generated the night before, never regenerated); only the base's `SESSION_SECRET` is kept.
 - **Required at deploy:** `CONSOLE_PASSCODE`, `SESSION_SECRET`, `SESSION_SALT_SECRET`, `HONEYTOKEN_SECRET`, `REAL_FLAG`, `ATTACKER_RUNNER_TOKEN`, `OPERATOR_PRIVATE_KEY`, `CANARY_PRIVATE_KEY`, `REPORTER_2_PRIVATE_KEY`. Optional (B4): `XAI_API_KEY`, `DAYTONA_API_KEY`, the three Langfuse values, `MAZED_API_KEY`, `MAZED_SHARED_SECRET` (still empty).
 - **Read:** 2026-12-18
 
 ### S3. D5 routing in code: `createAI` is live; D5 option 1 as written is not possible
 - **Finding:** `@ai-sdk/xai` 5 has only the Responses API (no `.chat()`), and the gateway has authentication on, so `getUrl("grok")` without a Cloudflare token answers 401 (code 2009).
-- **Decision:** `lib/ai/model.ts` (same code as Pfand P3): `gateway` = `createAI` with `xai/grok-4.7` (the binding authenticates), `byok` = the xAI provider whose `fetch` goes through `env.AI.gateway(id).run()` with `XAI_API_KEY`, `direct` = the xAI Responses API. `AI_ROUTE=gateway` answered live on 2026-12-18 ("42", about 1,330 tokens with low effort), so D5 option 2 is the working route; every call is in the gateway log.
+- **Decision:** `lib/ai/model.ts`: `gateway` = `createAI` with `xai/grok-4.7` (the binding authenticates), `byok` = the xAI provider whose `fetch` goes through `env.AI.gateway(id).run()` with `XAI_API_KEY`, `direct` = the xAI Responses API. `AI_ROUTE=gateway` answered live on 2026-12-18 ("42", about 1,330 tokens with low effort), so D5 option 2 is the working route; every call is in the gateway log.
 - **Docs:** https://developers.cloudflare.com/ai-gateway/usage/worker-binding-methods/ · https://developers.cloudflare.com/ai-gateway/configuration/authentication/ · https://developers.cloudflare.com/agents/models/ai-sdk/ · https://ai-sdk.dev/providers/ai-sdk-providers/xai
 - **Read:** 2026-12-18
 

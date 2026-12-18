@@ -18,7 +18,7 @@ Ha a `~/Desktop/hackathon-base/web` létezik és a https://vienna.shiwa.io/statu
 ## 1. Repó
 
 - **Git:** a repót Gyuri reggel létrehozta (`plan` commit a `main` ágon). Ha mégsem: `git init -b main`, `git add -A`, ellenőrizd `git status --short --ignored`-dal, hogy a `.dev.vars` és a `fuji-wallets.dev.vars` ignored, és csak utána `git commit -m "plan"`.
-- **GitHub:** Gyuri jóváhagyása után `gh repo create Gyurmatag/potemkin --private --source . --push`.
+- **GitHub:** `gh repo create Gyurmatag/potemkin --public --source . --push`. A repó publikus (a beadás ezt kéri); létrehozás és push külön jóváhagyás nélkül (Gyuri, 2026-12-18).
 
 ## 2. Web (`web/`)
 
