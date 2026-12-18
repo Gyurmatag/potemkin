@@ -33,9 +33,12 @@ function createAuth(authSecret: string) {
   return betterAuth({
     appName: "Potemkin",
     secret: authSecret,
-    // The base URL is taken from the request: the console answers on more than one host
-    // (potemkin.shiwa.io and vienna.shiwa.io, cloudflare.config.ts DOMAINS) and on localhost in dev.
-    // Which origins may call it is pinned here instead.
+    // The console answers on more than one host (cloudflare.config.ts DOMAINS) and on localhost in dev,
+    // so the base URL is the request's host, but only from this list (Better Auth's dynamic baseURL).
+    baseURL: {
+      allowedHosts: ["potemkin.shiwa.io", "vienna.shiwa.io", "127.0.0.1:5190", "localhost:5190", "localhost:5173"],
+      fallback: text("PUBLIC_ORIGIN") ?? "https://potemkin.shiwa.io",
+    },
     trustedOrigins: [text("PUBLIC_ORIGIN") ?? "https://potemkin.shiwa.io", "https://vienna.shiwa.io", "http://127.0.0.1:5190", "http://localhost:5190", "http://localhost:5173"],
     database: drizzleAdapter(drizzle(env.DB), { provider: "sqlite", schema: authSchema }),
     advanced: { cookiePrefix: "potemkin" },
