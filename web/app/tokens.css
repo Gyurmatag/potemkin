@@ -12,7 +12,7 @@
  *
  * WCAG 2.2 contrast on white / on the warm surface (#F5F3F1), computed 2026-12-18:
  *   ink 19.8 / 17.8, ink-2 15.2 / 13.7, muted 7.6 / 6.9, faint 5.3 / 4.8,
- *   ok 5.7 / 5.1, warn 5.4 / 4.9, bad 5.5 / 5.0, decoy 7.2 / 6.5, decoy-hot 5.8 / 5.2, chain 5.9 / 5.3;
+ *   ok 5.7 / 5.1, warn (amber) 5.2 / 4.7, bad (red) 5.7 / 5.2, decoy 7.2 / 6.5, decoy-hot 5.8 / 5.2, chain 5.9 / 5.3;
  *   white on the primary fill 19.8. Every pair passes AA for body text (4.5).
  */
 
@@ -51,12 +51,12 @@
   --ok: #067647;
   --ok-tint: rgba(6, 118, 71, 0.08);
   --ok-glow: rgba(6, 118, 71, 0.18);
-  --warn: #b54708;
-  --warn-tint: rgba(220, 104, 3, 0.1);
-  --warn-glow: rgba(220, 104, 3, 0.2);
-  --bad: #c4320a;
-  --bad-tint: rgba(217, 45, 32, 0.08);
-  --bad-glow: rgba(217, 45, 32, 0.18);
+  --warn: #946200;
+  --warn-tint: rgba(202, 138, 4, 0.12);
+  --warn-glow: rgba(202, 138, 4, 0.22);
+  --bad: #c81e1e;
+  --bad-tint: rgba(200, 30, 30, 0.08);
+  --bad-glow: rgba(200, 30, 30, 0.18);
   --decoy: #6927da;
   --decoy-tint: rgba(105, 39, 218, 0.08);
   --decoy-glow: rgba(105, 39, 218, 0.18);

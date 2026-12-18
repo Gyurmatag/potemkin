@@ -50,7 +50,7 @@ const NODE: Record<Tone, string> = {
   neutral: "bg-faint",
   ok: "bg-ok",
   warn: "bg-warn",
-  bad: "bg-bad shadow-[0_0_0_3px_rgba(217,45,32,0.2)]",
+  bad: "bg-bad shadow-[0_0_0_3px_rgba(200,30,30,0.2)]",
   decoy: "bg-canvas shadow-[inset_0_0_0_1.5px_var(--decoy)]",
   hot: "bg-decoy-hot shadow-[0_0_0_3px_rgba(193,21,116,0.2)]",
   chain: "bg-chain",
