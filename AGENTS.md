@@ -77,7 +77,7 @@ Run these from `web/` unless noted.
 
 - **Task files:** in `cursor/`. When a task is done, write `cursor/NN-name.DONE.md` with the "Kész, ha" list ticked.
 - **STATUS.md:** the main agent keeps it current.
-- **Git flow:** small working commits; subagents run in the background in isolated worktrees and commit on their branch; the main agent merges. Merge gate: `npm run check` + unit tests green; E2E checks on `main` after merge. Code freeze 17:00.
+- **Git flow:** small working commits; subagents run in the background in isolated worktrees and commit on their branch; the main agent merges. Merge gate: `npm run check` + unit tests green; E2E checks on `main` after merge. Last deploy 17:35 (then one smoke run; roll back on failure), code freeze and last push ~17:50, the hackathon closes at 18:00.
 - **Subagents cannot ask mid-run:** they return with the request; the main agent decides (or asks Gyuri) and relaunches.
 - **Pre-generated secrets** (`SESSION_SALT_SECRET`, `HONEYTOKEN_SECRET`, `REAL_FLAG`, `CONSOLE_PASSCODE`, `ATTACKER_RUNNER_TOKEN`) are already in the root `.dev.vars`; never regenerate them.
 - **GitHub:** `Gyurmatag/potemkin`, **public** (the submission needs a public repo). Creating it and pushing need no extra go (Gyuri, 2026-12-18). Before the first push: `npm run secrets:scan` clean and `docs/CTF-SOLUTION.md` not in history.

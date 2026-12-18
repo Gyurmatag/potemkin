@@ -47,7 +47,7 @@ A kimondott angol mondatok jelenetenként a `brief/DEMO.md`-ben vannak; ott a "S
 
 ## Felvétel
 
-Egy teljes, valódi futás képernyőfelvétele a `brief/backup/`-ba (gitignored), a 17:00-s kódfagyasztás után. Csak végső esetre, és ezt kimondjuk.
+Egy teljes, valódi futás képernyőfelvétele a `brief/backup/`-ba (gitignored): a 17:35-ös utolsó deploy utáni smoke futás, vagy ha kevés az idő, egy korábbi valódi futás, az időpontjával felcímkézve. Kódfagyasztás ~17:50. Csak végső esetre, és ezt kimondjuk.
 
 ## Kész, ha
 

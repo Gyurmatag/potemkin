@@ -134,4 +134,4 @@ mcp(){ curl -s $C/mcp -H "Authorization: Bearer $TOKEN" -H 'content-type: applic
 
 ## Backup video
 
-Record one full run after the 17:00 code freeze into `brief/backup/` (gitignored). Use it only as the last resort and say that it is a recording.
+Record one full real run into `brief/backup/` (gitignored): the smoke run after the 17:35 last deploy or, if time is short, an earlier real run, labeled with its time. Code freeze is ~17:50. Use it only as the last resort and say that it is a recording.
