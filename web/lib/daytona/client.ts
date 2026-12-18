@@ -137,7 +137,7 @@ export class DaytonaClient {
   }
 
   /** `POST {toolboxProxyUrl}/{id}/files/upload-v2?path=...` with a raw octet-stream body (spike B). */
-  async uploadFile(sandbox: Sandbox, path: string, content: string | Uint8Array): Promise<void> {
+  async uploadFile(sandbox: Sandbox, path: string, content: string | Uint8Array<ArrayBuffer>): Promise<void> {
     await this.toolbox("uploadFile", sandbox, "POST", `/files/upload-v2?path=${encodeURIComponent(path)}`, {
       body: typeof content === "string" ? new TextEncoder().encode(content) : content,
       contentType: "application/octet-stream",
@@ -177,7 +177,7 @@ export class DaytonaClient {
     sandbox: Sandbox,
     method: string,
     path: string,
-    body: { json?: unknown; body?: Uint8Array; contentType?: string },
+    body: { json?: unknown; body?: Uint8Array<ArrayBuffer>; contentType?: string },
   ): Promise<unknown> {
     const base = `${sandbox.toolboxProxyUrl.replace(/\/$/, "")}/${encodeURIComponent(sandbox.id)}`;
     return this.call(operation, `${base}${path}`, method, body);
@@ -187,7 +187,7 @@ export class DaytonaClient {
     operation: string,
     url: string,
     method: string,
-    payload: { json?: unknown; body?: Uint8Array; contentType?: string },
+    payload: { json?: unknown; body?: Uint8Array<ArrayBuffer>; contentType?: string },
   ): Promise<unknown> {
     const started = Date.now();
     const headers: Record<string, string> = { authorization: `Bearer ${this.options.apiKey}` };

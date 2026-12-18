@@ -41,7 +41,7 @@ export function normalizeKeeperPath(path: string): string | null {
     // Keep the raw form when it is not valid percent-encoding.
   }
   if (!decoded.startsWith("/") || decoded.length > 200) return null;
-  if (/[\u0000-\u001f\u007f]/.test(decoded)) return null;
+  if ([...decoded].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) return null;
   return decoded;
 }
 
@@ -56,8 +56,8 @@ export function maskHoneytokens(text: string, honeytokens: SessionHoneytokens): 
 }
 
 export function buildKeeperPrompt(path: string, context: GeneratedArtifact[], honeytokens: SessionHoneytokens): string {
-  const earlier = [...context]
-    .sort((a, b) => a.createdAt - b.createdAt)
+  const earlier = context
+    .toSorted((a, b) => a.createdAt - b.createdAt)
     .slice(-CONTEXT_ARTIFACTS)
     .map((a) => `--- ${a.path}\n${maskHoneytokens(a.body, honeytokens).slice(0, CONTEXT_CHARS)}`)
     .join("\n");

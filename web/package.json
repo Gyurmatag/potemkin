@@ -5,6 +5,7 @@
   "packageManager": "npm@11.16.0",
   "dependencies": {
     "@ai-sdk/xai": "^5.0.67",
+    "@modelcontextprotocol/server": "2.4.0",
     "@vinext/cloudflare": "^1.5.1",
     "agents": "^0.37.1",
     "ai": "^7.1.14",
@@ -62,7 +63,10 @@
     "db:migrate:local": "node scripts/d1-migrate.mjs --local",
     "db:migrate:remote": "node scripts/d1-migrate.mjs --remote",
     "secrets:scan": "secretlint --maskSecrets \"**/*\"",
-    "prepare": "node scripts/husky-install.mjs"
+    "prepare": "node scripts/husky-install.mjs",
+    "build:decoy": "node scripts/build-decoy.mjs",
+    "prebuild": "node scripts/build-decoy.mjs",
+    "pretypecheck": "node scripts/build-decoy.mjs"
   },
   "engines": {
     "node": ">=22"
