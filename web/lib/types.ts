@@ -233,7 +233,12 @@ export type TheaterEvent =
   | { type: "chain"; at: number; kind: ChainEventKind; txHash: string | null; detail: string; sessionId?: string | null }
   | { type: "flag"; at: number; sessionId: string; real: boolean }
   | { type: "call"; at: number; callId: string; phase: CallPhase; caller: Caller; sessionId: string | null; speaker: Speaker | null; text: string | null }
-  | { type: "run"; at: number; run: RunState };
+  | { type: "run"; at: number; run: RunState }
+  /** Beyond the Terminal: a confirmed attack becomes a finding the team and its coding agent share. */
+  | { type: "finding"; at: number; findingId: string; sessionId: string; phase: FindingPhase; actor: string | null; title: string };
+
+export const FINDING_PHASES = ["opened", "claimed", "resolved"] as const;
+export type FindingPhase = (typeof FINDING_PHASES)[number];
 
 export type TheaterEventType = TheaterEvent["type"];
 

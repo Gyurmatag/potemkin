@@ -96,6 +96,8 @@ export function eventKey(event: TheaterEvent): string {
       return `call:${event.at}:${event.callId}:${event.phase}:${event.speaker ?? ""}`;
     case "run":
       return `run:${event.at}:${event.run?.launchId ?? ""}:${event.run?.state ?? ""}`;
+    case "finding":
+      return `finding:${event.findingId}:${event.phase}:${event.at}`;
   }
 }
 
