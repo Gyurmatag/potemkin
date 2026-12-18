@@ -5,7 +5,7 @@ import { OnboardingClient } from "@/components/onboarding/onboarding-client";
 import { ownerForPage } from "@/lib/tag/owner";
 import { listSitesForOwner } from "@/lib/tag";
 
-export const metadata: Metadata = { title: "Protect your site" };
+export const metadata: Metadata = { title: "Sites" };
 export const dynamic = "force-dynamic";
 
 function consoleOrigin(): string {

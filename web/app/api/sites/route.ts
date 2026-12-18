@@ -29,5 +29,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return Response.json({ error: "Enter a valid site id or URL." }, { status: 400 });
   const id = await registerSite(parsed.data.site, { origin: parsed.data.origin ?? null, ownerUserId: owner.ownerId });
   if (!id) return Response.json({ error: "Enter a valid site id or URL." }, { status: 400 });
+  // registerSite keeps an existing row as it is: refuse an id another owner already holds.
+  const mine = (await listSitesForOwner(owner.ownerId)).some((s) => s.id === id);
+  if (!mine) return Response.json({ error: "That site id is taken. Pick another name." }, { status: 409 });
   return Response.json({ ok: true, id }, { headers: { "cache-control": "no-store" } });
 }

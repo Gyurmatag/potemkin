@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth";
 import { currentSession, sessionFromRequest } from "@/lib/session";
+import { PASSCODE_OWNER } from "@/lib/tag/contract";
 
 /**
  * Who is signed in: a Better Auth account (email code) or the console passcode (the operator).
@@ -22,12 +23,11 @@ async function accountFrom(requestHeaders: Headers): Promise<CurrentUser | null>
 }
 
 /**
- * The id that owns sites and keys: the account id, or "operator" for the console passcode (the same
- * value as PASSCODE_OWNER in lib/tag/contract.ts).
+ * The id that owns sites and keys: the account id, or "operator" for the console passcode (PASSCODE_OWNER in
+ * lib/tag/contract.ts).
  */
-export const OPERATOR_OWNER = "operator";
 export function ownerIdOf(user: CurrentUser): string {
-  return user.via === "passcode" ? OPERATOR_OWNER : user.id;
+  return user.via === "passcode" ? PASSCODE_OWNER : user.id;
 }
 
 /** For server components and pages. */

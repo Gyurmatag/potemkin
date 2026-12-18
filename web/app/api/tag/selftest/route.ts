@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { normalizeSiteId } from "@/lib/tag/contract";
 import { ownerForRequest } from "@/lib/tag/owner";
-import { runTagSelfTest } from "@/lib/tag";
+import { listSitesForOwner, runTagSelfTest } from "@/lib/tag";
 
 /**
  * POST /api/tag/selftest (DECISIONS S23): run the safe tag self-test probe against a site and surface the
@@ -23,6 +23,9 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return Response.json({ error: "Invalid body." }, { status: 400 });
   const site = normalizeSiteId(parsed.data.site);
   if (!site) return Response.json({ error: "Invalid site." }, { status: 400 });
+  // Only a site this owner registered (never someone else's, never an unregistered id).
+  const owned = (await listSitesForOwner(owner.ownerId)).some((s) => s.id === site);
+  if (!owned) return Response.json({ error: "Add this site first." }, { status: 404 });
   const result = await runTagSelfTest(site);
   if (!result) return Response.json({ error: "Self-test could not run." }, { status: 503 });
   return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
