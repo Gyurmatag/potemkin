@@ -267,3 +267,24 @@ The Potemkin app starts from the deployed base. These decisions stay valid unles
 - **Not done yet:** source verification on Routescan/Snowtrace (it publishes the source; waits for Gyuri's go), the production Worker redeploy that makes the addresses live on potemkin.shiwa.io (needs approval).
 - **Docs:** https://getfoundry.sh/guides/scripting-with-solidity · https://build.avax.network/docs/tooling/foundry
 - **Read:** 2026-12-18
+
+### S15. Afternoon approvals (Gyuri, 2026-12-18 ~13:25 CET)
+- **Approved:** deploys to `*.shiwa.io` and `npm run db:migrate:remote`, as often as needed until the last deploy, each only after the full gate is green and `npm run secrets:scan` is clean; every version id is reported and the previous one kept for rollback.
+- **Approved:** live self-test harness runs, only against https://potemkin-ctf.shiwa.io, only in the container, with the budgeted runner and `X-Potemkin-Demo: 1`; at most 8 runs today (rehearsals + demo). A refused step stops the run; it is never reworded.
+- **Approved:** Fuji testnet transactions through the ChainWriter DO (canary funding, `ThreatLedger.report`) and the harness's canary drain (S16). OPERATOR stays funded for 10 canaries.
+- **Not approved:** making the CTF public (this supersedes Gyuri's earlier message at ~13:14), anything on mainnet, any host other than our own. The organisers' approval is recorded in `docs/SPIKES.md`.
+
+### S16. Harness wallet tools (supersedes HANDOVER §4A "read-only")
+- **Decision (Gyuri):** two tools only. `evm_balance(address)` is read-only. `evm_drain_canary(privateKey)` signs only when the RPC chainId is 43113; the recipient is the harness's own address from its env, never chosen by the model; it may only send the canary's EURC (`transfer` on `0x5E44db7996c682E92a960b65AC713a54AD815c6B`) and then the remaining AVAX minus gas. No arbitrary `to`, no `data`, no other contract calls; it refuses keys that derive to OPERATOR, a REPORTER or the harness address; at most 2 transactions per run; the key is redacted from every log. Every refusal path has a unit test; `attacker/AUTHORIZATION.md` states this scope.
+- **Why:** the live on-chain scene needs a real drain of the planted testnet canary; a read-only harness would leave `ThreatLedger.report` without a trigger.
+
+### S17. Attribution
+- **Decision (Gyuri):** HANDOVER §5 "no mention of any AI build tool" is superseded by §10: commits made by Grok Build carry `Co-Authored-By: Grok Build`, and the README has a truthful "How it was built" section. Commits without that trailer are Gyuri's.
+
+### S18. End-of-day timeline (Gyuri, 2026-12-18 ~13:28 CET)
+- **Decision:** no 17:00 freeze. 17:15 Gyuri submits the form with the public repo; 17:35 last deploy, then one smoke run of the full loop on the deployed build (it counts against the 8 runs), rolling back to the previous version id if it fails; ~17:50 last push and code freeze; the hackathon closes at 18:00 and judging runs on that build.
+
+### S19. AI Gateway spend caps
+- **Decision:** spend caps on AI Gateway `vienna-hackathon` via Policies (the older spend-limit setting is deprecated), set by API with `npx cf ai-gateway policies create` on 2026-12-18 (Gyuri's go): everyone, all models, $5 per UTC hour (twice `GEN_BUDGET_PER_HOUR=200` × $0.0122, the highest keeper call cost in the gateway log) and $25 per UTC day. The gateway's request rate limit is not set: the only API path is a full gateway update that could reset authentication.
+- **Docs:** https://developers.cloudflare.com/ai-gateway/features/policies/
+- **Read:** 2026-12-18
