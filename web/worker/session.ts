@@ -1,6 +1,7 @@
 import { DurableObject, exports } from "cloudflare:workers";
 import * as chain from "../lib/chain";
 import { requiredSecret } from "../lib/env";
+import { openFindingForSession } from "../lib/findings";
 import { Trace, langfuseConfigured, score } from "../lib/obs/langfuse";
 import { randomHex, type Attributes } from "../lib/obs/otlp";
 import type {
@@ -794,6 +795,13 @@ export class Session extends DurableObject<Env> implements SessionRpc {
       this.d1(() => []);
     }
     if (pending.events.length > 0) this.publish(pending.events);
+    // Beyond the Terminal: once a session is confirmed, open a shared finding for the team and its
+    // coding agent. Chained after this flush's D1 batch so the session row and the confirming signal
+    // exist first. Idempotent and never throws; if ever missed, the console and MCP open it lazily.
+    if (pending.events.some((event) => event.type === "classified" && event.to === "confirmed")) {
+      const written = this.d1Chain;
+      this.ctx.waitUntil(written.then(() => openFindingForSession(s.id)));
+    }
   }
 
   private publish(events: TheaterEvent[]): void {

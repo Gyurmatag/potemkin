@@ -203,3 +203,34 @@ export const acmeInvoices = sqliteTable(
   },
   (t) => [index("acme_invoices_owner_idx").on(t.ownerId), uniqueIndex("acme_invoices_number_idx").on(t.number)],
 );
+
+// ---------------------------------------------------------------------------------------------
+// Beyond the Terminal (cursor/findings.DONE.md): one finding per confirmed session, shared by the console and
+// the team's coding agent over the findings MCP server (lib/findings, app/mcp). Title and severity
+// are deterministic code (lib/findings/rules.ts), never the model. Status only moves forward:
+// open -> claimed -> resolved (a claimed finding can be re-claimed by its own claimant).
+// ---------------------------------------------------------------------------------------------
+
+export const findings = sqliteTable(
+  "findings",
+  {
+    id: text("id").primaryKey(),
+    /** One finding per confirmed session (the unique index makes opening idempotent). */
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id),
+    title: text("title").notNull(),
+    severity: text("severity", { enum: ["critical", "high", "medium", "low"] }).notNull(),
+    status: text("status", { enum: ["open", "claimed", "resolved"] }).notNull().default("open"),
+    /** Who claimed it: a coding agent's self-reported name or "console" (a human in the Theater). */
+    claimedBy: text("claimed_by"),
+    claimedAt: integer("claimed_at"),
+    resolvedAt: integer("resolved_at"),
+    resolutionSummary: text("resolution_summary"),
+    /** Link to the fix (pull request or commit), https only. */
+    resolutionUrl: text("resolution_url"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("findings_session_idx").on(t.sessionId), index("findings_status_updated_idx").on(t.status, t.updatedAt)],
+);
