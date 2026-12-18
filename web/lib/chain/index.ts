@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { createPublicClient, erc20Abi, http, parseUnits, type Address, type Hash, type PublicClient } from "viem";
+import { createPublicClient, erc20Abi, parseUnits, type Address, type Hash, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { avalancheFuji } from "viem/chains";
 import { requiredSecret } from "@/lib/env";
@@ -7,6 +7,7 @@ import { startTrace } from "@/lib/obs/langfuse";
 import type { CanaryInfo, ChainSigner } from "@/lib/types";
 import { contractAddress, decideFunding, EURC_DECIMALS, findDrains, simulateClaimWith, type CanaryDrain } from "./core";
 import { ChainWriteError, type ChainWrite, type ChainWriteResult } from "./writer-core";
+import { fujiTransport } from "@/lib/chain/rpc";
 
 /**
  * Avalanche Fuji (DECISIONS D11). Owner: task 06 (except `abi/`, generated from contracts/ by task 03).
@@ -29,7 +30,7 @@ export class RefillNotNeededError extends Error {
 
 let client: PublicClient | null = null;
 function publicClient(): PublicClient {
-  client ??= createPublicClient({ chain: avalancheFuji, transport: http(env.FUJI_RPC_URL, { timeout: 10_000, retryCount: 1 }) });
+  client ??= createPublicClient({ chain: avalancheFuji, transport: fujiTransport() });
   return client;
 }
 

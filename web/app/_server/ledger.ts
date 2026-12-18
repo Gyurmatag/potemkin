@@ -1,7 +1,8 @@
 import { env, exports } from "cloudflare:workers";
-import { createPublicClient, getAddress, http, isAddress, parseAbiItem, type Address } from "viem";
+import { createPublicClient, getAddress, isAddress, parseAbiItem, type Address } from "viem";
 import { avalancheFuji } from "viem/chains";
 import type { LedgerResponse } from "@/lib/types";
+import { fujiTransport } from "@/lib/chain/rpc";
 
 /**
  * GET /api/ledger: the ThreatLedger's `Reported` events, read from Avalanche Fuji with viem getLogs.
@@ -26,6 +27,14 @@ export const REPORTER_REGISTERED_EVENT = parseAbiItem("event ReporterRegistered(
 const ONE = BigInt(1);
 const PAGE_BLOCKS = BigInt(2048);
 const FIRST_SCAN_LOOKBACK_BLOCKS = BigInt(60_000);
+/**
+ * Where each known ThreatLedger was deployed (contracts/broadcast/Deploy.s.sol/43113/run-latest.json).
+ * The first scan starts there instead of 60k blocks back: about 5 RPC pages instead of 30, which keeps
+ * the first read inside the request's time and lets the cache take over.
+ */
+const DEPLOY_BLOCKS: Record<string, bigint> = {
+  "0x9bdd9d5b5878a140eca6bc6717e0c3a1f961718e": BigInt(62_876_232),
+};
 const RPC_TIMEOUT_MS = 10_000;
 const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -42,7 +51,7 @@ type CachedLedger = {
 export type LedgerReporter = { address: string; label: string };
 
 function client() {
-  return createPublicClient({ chain: avalancheFuji, transport: http(env.FUJI_RPC_URL, { timeout: RPC_TIMEOUT_MS }) });
+  return createPublicClient({ chain: avalancheFuji, transport: fujiTransport(RPC_TIMEOUT_MS) });
 }
 
 function ledgerAddress(): Address | null {
@@ -115,11 +124,14 @@ export async function readLedger(): Promise<{ contract: string | null; reports: 
   const cacheKey = `ledger:${address.toLowerCase()}`;
   const latest = await client().getBlockNumber();
   const cached = await readCache(cacheKey);
+  const deployed = DEPLOY_BLOCKS[address.toLowerCase()];
   const from = cached
     ? BigInt(cached.toBlock) + ONE
-    : latest > FIRST_SCAN_LOOKBACK_BLOCKS
-      ? latest - FIRST_SCAN_LOOKBACK_BLOCKS
-      : BigInt(0);
+    : deployed !== undefined
+      ? deployed
+      : latest > FIRST_SCAN_LOOKBACK_BLOCKS
+        ? latest - FIRST_SCAN_LOOKBACK_BLOCKS
+        : BigInt(0);
 
   let state: CachedLedger = cached ?? { contract: address, toBlock: (from - ONE).toString(), reports: [], reporters: {} };
   if (from <= latest) {
