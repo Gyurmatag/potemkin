@@ -68,6 +68,23 @@ jobs:
           npm test --if-present
           npm run build --if-present
 
+  attacker:
+    name: Attacker self-test harness (unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: attacker/package-lock.json
+      - name: npm ci, test
+        working-directory: attacker
+        run: |
+          npm ci
+          npm test
+
   contracts:
     name: Contracts (forge build, forge test)
     runs-on: ubuntu-latest

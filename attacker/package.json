@@ -1,0 +1,29 @@
+{
+  "name": "potemkin-attacker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Defensive self-test harness for Potemkin (authorized CTF target only).",
+  "type": "module",
+  "packageManager": "npm@11.16.0",
+  "scripts": {
+    "harness": "tsx harness/cli.ts",
+    "runner": "tsx runner/cli.ts",
+    "test": "vitest run",
+    "wallet:new": "node scripts/new-wallet.mjs"
+  },
+  "dependencies": {
+    "@ai-sdk/xai": "^5.0.67",
+    "ai": "^7.1.14",
+    "viem": "^2.58.14",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.21.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
