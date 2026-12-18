@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 
 /** `next` is only followed when it is a same-site path. */
 function safeNext(value: string | undefined): string {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/status";
+  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/";
 }
 
 export function LoginForm({ next }: { next?: string }) {

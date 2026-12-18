@@ -210,6 +210,8 @@ export type SessionSummary = {
   shadowId: string | null;
   canaryAddress: string | null;
   demo: boolean;
+  /** Requests seen so far (sent by the console API; the Theater's `session` events should carry it too). */
+  requestCount?: number;
 };
 
 export type LaunchState = "pending" | "running" | "done";
@@ -228,7 +230,7 @@ export type TheaterEvent =
   | { type: "shadow"; at: number; sessionId: string; phase: "assigned" | "released"; sandboxId: string }
   | { type: "generated"; at: number; sessionId: string; path: string; outputTokens: number; latencyMs: number }
   | { type: "canary"; at: number; sessionId: string; phase: "funded" | "drained"; address: string; txHash: string; attacker: string | null }
-  | { type: "chain"; at: number; kind: ChainEventKind; txHash: string | null; detail: string }
+  | { type: "chain"; at: number; kind: ChainEventKind; txHash: string | null; detail: string; sessionId?: string | null }
   | { type: "flag"; at: number; sessionId: string; real: boolean }
   | { type: "call"; at: number; callId: string; phase: CallPhase; caller: Caller; sessionId: string | null; speaker: Speaker | null; text: string | null }
   | { type: "run"; at: number; run: RunState };
@@ -277,7 +279,11 @@ export type LedgerResponse = {
     evidenceHash: string;
     txHash: string;
     at: number;
+    /** The report's own label (the contract's `Reported.label`). */
+    label?: string;
   }[];
+  /** Registered reporters with their names, read from the contract. */
+  reporters?: { address: string; label: string }[];
 };
 
 /**
@@ -308,7 +314,7 @@ export type AttackerCost = {
 export type MetricsResponse = {
   counters: Counters;
   attackerCost: AttackerCost;
-  generation: { calls: number; inputTokens: number; outputTokens: number; costUsd: number | null };
+  generation: { calls: number; inputTokens: number | null; outputTokens: number; costUsd: number | null };
   sources: { name: string; ok: boolean }[];
 };
 

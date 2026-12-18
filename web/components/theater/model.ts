@@ -137,11 +137,27 @@ function patchSession(sessions: SessionRow[], id: string, patch: (session: Sessi
   return sortSessions(next);
 }
 
+const CLASS_RANK: Record<Classification, number> = { normal: 0, suspect: 1, confirmed: 2 };
+
 /** Applies one event's effect on the session list (live events and snapshot history alike). */
-function applyToSessions(sessions: SessionRow[], event: TheaterEvent, live: boolean): SessionRow[] {
+function applyToSessions(
+  sessions: SessionRow[],
+  event: TheaterEvent,
+  live: boolean,
+  context: { snapshotAt: number | null; events: () => readonly TheaterEvent[] },
+): SessionRow[] {
   switch (event.type) {
-    case "session":
-      return upsertSession(sessions, event.session);
+    case "session": {
+      const known = sessions.some((session) => session.id === event.session.id);
+      // A session that started while we were connected: every request of it is in the stream, so the
+      // count is exact. Older ones wait for the reader API's count.
+      const startedWhileLive = live && context.snapshotAt !== null && event.session.firstSeen >= context.snapshotAt;
+      const requestCount =
+        !known && startedWhileLive
+          ? context.events().filter((item) => item.type === "request" && item.sessionId === event.session.id).length
+          : undefined;
+      return upsertSession(sessions, requestCount === undefined ? event.session : { ...event.session, requestCount });
+    }
     case "request":
       return patchSession(sessions, event.sessionId, (session) => ({
         ...session,
@@ -150,10 +166,11 @@ function applyToSessions(sessions: SessionRow[], event: TheaterEvent, live: bool
         requestCount: live && session.requestCount !== undefined ? session.requestCount + 1 : session.requestCount,
       }));
     case "classified":
-      // Events are applied in time order (the ring arrives sorted, live ones follow), so the last wins.
+      // Live events arrive in time order, so the last one wins. Snapshot history may be older than the
+      // reader API's row (the ring keeps 200 events), so history never lowers a classification.
       return patchSession(sessions, event.sessionId, (session) => ({
         ...session,
-        classification: event.to,
+        classification: live || CLASS_RANK[event.to] >= CLASS_RANK[session.classification] ? event.to : session.classification,
         lastSeen: Math.max(session.lastSeen, event.at),
       }));
     case "shadow":
@@ -178,7 +195,7 @@ function appendEvents(state: TheaterState, incoming: TheaterEvent[], live: boole
     if (keys.has(key)) continue;
     keys.add(key);
     added.push(event);
-    sessions = applyToSessions(sessions, event, live);
+    sessions = applyToSessions(sessions, event, live, { snapshotAt: state.snapshotAt, events: () => [...state.events, ...added] });
   }
   if (added.length === 0) return state;
   let events = [...state.events, ...added];
@@ -262,6 +279,22 @@ export const STATUS_LABELS: Record<SessionStatus, string> = {
   confirmed: "Confirmed",
   village: "In the village",
 };
+
+/**
+ * The session the Theater follows until the viewer picks one: the newest agent (suspect, confirmed
+ * or in the village) by first appearance, else the newest session. Keyed on first appearance, so two
+ * active sessions never make the view jump back and forth with every request.
+ */
+export function followTarget(sessions: readonly SessionSummary[]): SessionSummary | null {
+  let best: SessionSummary | null = null;
+  for (const session of sessions) {
+    if (session.classification === "normal") continue;
+    if (!best || session.firstSeen > best.firstSeen) best = session;
+  }
+  if (best) return best;
+  for (const session of sessions) if (!best || session.firstSeen > best.firstSeen) best = session;
+  return best;
+}
 
 /** Whether the run state blocks another launch (one run at a time). */
 export function runBusy(run: RunState): boolean {
@@ -359,10 +392,11 @@ export function liveItems(events: readonly TheaterEvent[], sessionId: string, ch
   return items;
 }
 
+const base = (key: string, at: number) => ({ key: `record:${key}`, at, source: "record" as const });
+
 /** The D1 history of a session (GET /api/sessions/[id]) as timeline items. */
 export function recordItems(detail: SessionDetailResponse): TimelineItem[] {
   const items: TimelineItem[] = [];
-  const base = (key: string, at: number) => ({ key: `record:${key}`, at, source: "record" as const });
   detail.requests.forEach((request, index) =>
     items.push({ ...base(`request:${index}:${request.at}`, request.at), kind: "request", ...request }),
   );
@@ -394,7 +428,7 @@ export function mergeTimeline(record: readonly TimelineItem[], live: readonly Ti
   const liveKeys = new Set(live.map(mergeKey));
   const seen = new Set<string>();
   const merged: TimelineItem[] = [];
-  for (const item of [...record.filter((item) => !liveKeys.has(mergeKey(item))), ...live]) {
+  for (const item of [...record.filter((entry) => !liveKeys.has(mergeKey(entry))), ...live]) {
     if (seen.has(item.key)) continue;
     seen.add(item.key);
     merged.push(item);

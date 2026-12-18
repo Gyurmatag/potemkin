@@ -42,6 +42,8 @@ export function useConsoleJson<T>(url: string | null, version = 0, minIntervalMs
       clearTimeout(timer);
       controller.abort();
     };
+    // `version` and `manual` are the refetch triggers themselves (events and the reload button).
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
   }, [url, version, manual, minIntervalMs]);
 
   const reload = useCallback(() => setManual((value) => value + 1), []);

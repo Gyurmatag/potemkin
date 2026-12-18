@@ -10,6 +10,7 @@ const HEARTBEAT_MS = 25_000;
 const STALE_MS = HEARTBEAT_MS * 2 + 5_000;
 const BASE_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 15_000;
+const UNCOUNTED_RELOAD_MS = 3_000;
 
 /**
  * The console's live feed: one WebSocket to /api/theater/ws (snapshot on connect, then every
@@ -119,6 +120,18 @@ export function useTheater() {
       dispatch({ type: "connection", status: "closed" });
     };
   }, [loadSessions]);
+
+  // Sessions that arrived on the stream without a request count: read the list once more (debounced),
+  // once per new set of such sessions, never on a timer loop.
+  const uncounted = state.sessions
+    .filter((session) => session.requestCount === undefined)
+    .map((session) => session.id)
+    .join(",");
+  useEffect(() => {
+    if (!uncounted) return;
+    const timer = setTimeout(() => void loadSessions(), UNCOUNTED_RELOAD_MS);
+    return () => clearTimeout(timer);
+  }, [uncounted, loadSessions]);
 
   return { state, reloadSessions: loadSessions };
 }

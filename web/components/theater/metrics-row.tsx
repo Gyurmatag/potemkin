@@ -147,7 +147,7 @@ function AttackerCostCard({ metrics, error }: { metrics: MetricsResponse | null;
           </Figure>
         </dl>
       ) : error ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p aria-live="polite" className="text-sm text-muted-foreground">
           {error}
         </p>
       ) : (

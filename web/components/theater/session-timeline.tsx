@@ -62,7 +62,7 @@ export function TimelineList({
   return (
     <>
       {error ? (
-        <p role="status" className="pb-2 text-xs text-muted-foreground">
+        <p aria-live="polite" className="pb-2 text-xs text-muted-foreground">
           History could not be loaded ({error}); showing the live events only.
         </p>
       ) : null}

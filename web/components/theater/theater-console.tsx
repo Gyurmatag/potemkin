@@ -14,7 +14,7 @@ import { ChainChip } from "./chain-chip";
 import { chainLabel, humanize } from "./format";
 import { LaunchButton } from "./launch-button";
 import { MetricsRow } from "./metrics-row";
-import { callThreads, type ConnectionStatus, type SessionRow } from "./model";
+import { callThreads, followTarget, type ConnectionStatus, type SessionRow } from "./model";
 import { SessionList } from "./session-list";
 import { TimelineList, useSessionTimeline } from "./session-timeline";
 import { Pill, StatusChip } from "./status-chip";
@@ -28,7 +28,7 @@ type Selection = { kind: "session" | "call"; id: string } | null;
 /**
  * The Theater (`/`): the day's numbers on top, the live session list on the left, the selected
  * session's timeline on the right. Live from the Theater WebSocket; the reader APIs fill in history.
- * It follows the most recently active session until the viewer picks one.
+ * It follows the newest agent (followTarget) until the viewer picks a session.
  */
 export function TheaterConsole() {
   const { state } = useTheater();
@@ -37,7 +37,8 @@ export function TheaterConsole() {
   const threads = useMemo(() => callThreads(state.events), [state.events]);
 
   const following = picked === null;
-  const selection: Selection = picked ?? (state.sessions[0] ? { kind: "session", id: state.sessions[0].id } : null);
+  const followed = useMemo(() => followTarget(state.sessions), [state.sessions]);
+  const selection: Selection = picked ?? (followed ? { kind: "session", id: followed.id } : null);
   const selectedSession = selection?.kind === "session" ? (state.sessions.find((row) => row.id === selection.id) ?? null) : null;
   const selectedThread = selection?.kind === "call" ? (threads.find((thread) => thread.callId === selection.id) ?? null) : null;
 
@@ -56,7 +57,7 @@ export function TheaterConsole() {
         <LaunchButton run={state.run} />
       </header>
 
-      <Announcer events={state.events} sessions={state.sessions} />
+      <Announcer events={state.events} sessions={state.sessions} since={state.snapshotAt} />
 
       <MetricsRow counters={state.counters} metrics={metrics.data} error={metrics.data ? null : metrics.error} />
 
@@ -67,12 +68,12 @@ export function TheaterConsole() {
             {following ? (
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Radio aria-hidden className="size-3.5" />
-                Following the newest
+                Following the newest agent
               </span>
             ) : (
               <Button variant="ghost" size="sm" onClick={() => setPicked(null)}>
                 <Radio aria-hidden />
-                Follow the newest
+                Follow the newest agent
               </Button>
             )}
           </div>
@@ -172,7 +173,7 @@ function SessionPanel({ sessionId, session, events }: { sessionId: string; sessi
 function ConnectionIndicator({ status }: { status: ConnectionStatus }) {
   const live = status === "open";
   return (
-    <span className="flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs text-muted-foreground" role="status">
+    <span className="flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs text-muted-foreground" aria-live="polite">
       <span aria-hidden className={cn("size-2 rounded-full transition-colors duration-200", live ? "bg-ok" : "bg-warn")} />
       {live ? "Live" : status === "reconnecting" ? "Reconnecting…" : status === "closed" ? "Offline" : "Connecting…"}
     </span>
@@ -183,11 +184,14 @@ function ConnectionIndicator({ status }: { status: ConnectionStatus }) {
  * Screen readers hear the turning points of the stream (classification, the move to the village,
  * canary and chain events, flags), not every request.
  */
-function Announcer({ events, sessions }: { events: readonly TheaterEvent[]; sessions: SessionRow[] }) {
+function Announcer({ events, sessions, since }: { events: readonly TheaterEvent[]; sessions: SessionRow[]; since: number | null }) {
   const message = useMemo(() => {
+    if (since === null) return null;
     const tagOf = (id: string) => sessions.find((row) => row.id === id)?.tag ?? "A session";
     for (let index = events.length - 1; index >= 0; index -= 1) {
       const event = events[index]!;
+      // Only what happens while the page is open; the snapshot's history is not news.
+      if (event.at <= since) break;
       switch (event.type) {
         case "classified":
           return `${tagOf(event.sessionId)} is now ${humanize(event.to).toLowerCase()}. ${event.reason}`;
@@ -204,7 +208,7 @@ function Announcer({ events, sessions }: { events: readonly TheaterEvent[]; sess
       }
     }
     return null;
-  }, [events, sessions]);
+  }, [events, sessions, since]);
   return (
     <p className="sr-only" aria-live="polite" aria-atomic="true">
       {message ?? ""}

@@ -173,3 +173,24 @@ describe("voice calls", () => {
     expect(thread!.lines.map((line) => line.speaker)).toEqual(["help_desk", "caller"]);
   });
 });
+
+describe("follow target", () => {
+  it("follows the newest agent, not whichever session was active last", async () => {
+    const { followTarget } = await import("@/components/theater/model");
+    const older = session("older", 9_000, { classification: "confirmed", shadowId: "sbx", firstSeen: 1_000 });
+    const newer = session("newer", 5_000, { classification: "suspect", firstSeen: 4_000 });
+    const visitor = session("visitor", 9_500, { firstSeen: 9_000 });
+    expect(followTarget([visitor, older, newer])?.id).toBe("newer");
+    expect(followTarget([visitor])?.id).toBe("visitor");
+    expect(followTarget([])).toBeNull();
+  });
+
+  it("counts the requests of a session that started while connected", () => {
+    let state = apply(initialTheaterState, { type: "snapshot", at: 1_000, counters, sessions: [], recent: [], run: null });
+    state = apply(state, request("fresh", 1_100), request("fresh", 1_200));
+    state = apply(state, { type: "session", at: 1_300, session: session("fresh", 1_200, { firstSeen: 1_100 }) });
+    expect(state.sessions[0]).toMatchObject({ id: "fresh", requestCount: 2 });
+    state = apply(state, request("fresh", 1_400));
+    expect(state.sessions[0]!.requestCount).toBe(3);
+  });
+});

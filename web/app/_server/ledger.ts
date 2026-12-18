@@ -8,7 +8,7 @@ import type { LedgerResponse } from "@/lib/types";
  * Reporter names come from the contract's own `ReporterRegistered` events (system of record).
  * The scan is incremental: the last scanned block and the reports are kept in the Theater's cache,
  * so a page load only reads the blocks since the previous one.
- * https://viem.sh/docs/actions/public/getLogs (read 2026-12-18)
+ * https://viem.sh/docs/actions/public/getLogs (read 2026-12-18: `events`, `strict`, `blockRange` paging)
  * https://viem.sh/docs/contract/parseAbiItem (read 2026-12-18)
  *
  * The event signatures must match contracts/src/ThreatLedger.sol exactly (topic0 is the hash of the
@@ -19,20 +19,23 @@ export const REPORTED_EVENT = parseAbiItem(
 );
 export const REPORTER_REGISTERED_EVENT = parseAbiItem("event ReporterRegistered(address indexed reporter, string name)");
 
-/** Parameters: public Fuji RPCs cap eth_getLogs ranges, so older blocks are read in chunks. */
+/**
+ * Parameters. RPC providers cap eth_getLogs ranges, so viem pages the scan (`blockRange`) and halves a
+ * page the RPC rejects. The first scan looks this far back for the contract's events (deployed today).
+ */
 const ONE = BigInt(1);
-const CHUNK_BLOCKS = BigInt(2048);
-/** How far back the first scan looks for the contract's events (the ledger is deployed today). */
+const PAGE_BLOCKS = BigInt(2048);
 const FIRST_SCAN_LOOKBACK_BLOCKS = BigInt(60_000);
-/** At most this many getLogs calls in flight (Workers allow 6 open outbound connections). */
-const CONCURRENCY = 3;
 const RPC_TIMEOUT_MS = 10_000;
 const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** A report as the contract emits it: LedgerResponse's fields plus the event's public `label`. */
+export type LedgerReport = LedgerResponse["reports"][number] & { label: string };
 
 type CachedLedger = {
   contract: string;
   toBlock: string;
-  reports: LedgerResponse["reports"];
+  reports: LedgerReport[];
   reporters: Record<string, string>;
 };
 
@@ -47,37 +50,18 @@ function ledgerAddress(): Address | null {
   return typeof raw === "string" && isAddress(raw.trim()) ? getAddress(raw.trim()) : null;
 }
 
-type Logs = Awaited<ReturnType<typeof getChunk>>;
+type Logs = Awaited<ReturnType<typeof scan>>;
 
-async function getChunk(address: Address, fromBlock: bigint, toBlock: bigint) {
+/** Logs of [from, to] in pages of at most PAGE_BLOCKS blocks (viem iterateLogs under the hood). */
+async function scan(address: Address, fromBlock: bigint, toBlock: bigint) {
   return client().getLogs({
     address,
     events: [REPORTED_EVENT, REPORTER_REGISTERED_EVENT],
     fromBlock,
     toBlock,
+    blockRange: PAGE_BLOCKS,
     strict: true,
   });
-}
-
-/** One getLogs over [from, to]; when the RPC refuses the range, CHUNK_BLOCKS ranges, CONCURRENCY at a time. */
-async function scan(address: Address, from: bigint, to: bigint): Promise<Logs> {
-  if (to - from < CHUNK_BLOCKS) return getChunk(address, from, to);
-  try {
-    return await getChunk(address, from, to);
-  } catch {
-    // Range limit (public Fuji RPC): fall through to chunks.
-  }
-  const ranges: [bigint, bigint][] = [];
-  for (let start = from; start <= to; start += CHUNK_BLOCKS) {
-    const end = start + CHUNK_BLOCKS - ONE;
-    ranges.push([start, end > to ? to : end]);
-  }
-  const results: Logs[] = [];
-  for (let index = 0; index < ranges.length; index += CONCURRENCY) {
-    const batch = ranges.slice(index, index + CONCURRENCY);
-    results.push(...(await Promise.all(batch.map(([start, end]) => getChunk(address, start, end)))));
-  }
-  return results.flat();
 }
 
 function apply(cache: CachedLedger, logs: Logs): CachedLedger {
@@ -98,6 +82,7 @@ function apply(cache: CachedLedger, logs: Logs): CachedLedger {
       reporter: log.args.reporter,
       reporterLabel: "",
       evidenceHash: log.args.evidenceHash,
+      label: log.args.label,
       txHash: log.transactionHash,
       // The contract emits block.timestamp (seconds).
       at: Number(log.args.timestamp) * 1000,
@@ -123,7 +108,7 @@ async function writeCache(key: string, value: CachedLedger): Promise<void> {
   }
 }
 
-export async function readLedger(): Promise<LedgerResponse & { reporters: LedgerReporter[] }> {
+export async function readLedger(): Promise<{ contract: string | null; reports: LedgerReport[]; reporters: LedgerReporter[] }> {
   const address = ledgerAddress();
   if (!address) return { contract: null, reports: [], reporters: [] };
 
