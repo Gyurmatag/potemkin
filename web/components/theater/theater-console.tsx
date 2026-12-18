@@ -10,10 +10,11 @@ import { useTheater } from "@/hooks/use-theater";
 import type { MetricsResponse, TheaterEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/brand-mark";
+import { Term } from "@/components/term";
 import { CallConversation, CallList } from "./call-panel";
 import { ChainChip } from "./chain-chip";
 import { containmentIndex, containmentOf, type ContainmentIndex } from "./containment";
-import { ContainmentTrack } from "./containment-track";
+import { ContainmentKey, ContainmentTrack } from "./containment-track";
 import { chainLabel, humanize } from "./format";
 import { MetricsRow } from "./metrics-row";
 import { callThreads, followTarget, type SessionRow } from "./model";
@@ -67,7 +68,13 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
 
   return (
     <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 pt-4 pb-6 sm:px-6">
-      <h1 className="sr-only">Theater</h1>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 className="text-[1.0625rem] font-semibold tracking-[-0.01em] text-ink">Theater</h1>
+        <p className="text-[0.8125rem] leading-5 text-muted-foreground">
+          Everyone, people and AI agents alike, gets the real app. A session that uses a <Term term="honeytoken">honeytoken</Term> or sends an exploit
+          payload is moved into its own <Term term="village">village</Term>, a decoy copy, and everything it does there shows up here.
+        </p>
+      </div>
       <PerimeterStrip counters={state.counters ?? metrics.data?.counters ?? null} run={state.run} targetHost={targetHost} />
 
       <Announcer events={state.events} sessions={state.sessions} since={state.snapshotAt} />
@@ -75,7 +82,7 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
       <MetricsRow counters={state.counters} metrics={metrics.data} error={metrics.data ? null : metrics.error} />
 
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(340px,420px)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-3 lg:h-[max(30rem,calc(100dvh-var(--header-h)-20.25rem))]">
+        <div className="flex flex-col gap-3 lg:h-[max(30rem,calc(100dvh-var(--header-h)-23.5rem))]">
         <SelfTestPanel run={state.run} targetHost={targetHost} sessions={state.sessions} />
         <Card className="min-h-0 flex-1 gap-0 rounded-lg py-0">
           <PanelHeader>
@@ -147,10 +154,11 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
               </div>
             ) : null}
           </div>
+          <ContainmentKey className="border-t border-line px-4 py-2" />
         </Card>
         </div>
 
-        <Card className="gap-0 rounded-lg py-0 lg:h-[max(30rem,calc(100dvh-var(--header-h)-20.25rem))]">
+        <Card className="gap-0 rounded-lg py-0 lg:h-[max(30rem,calc(100dvh-var(--header-h)-23.5rem))]">
           {selectedThread ? (
             <>
               <PanelHeader>

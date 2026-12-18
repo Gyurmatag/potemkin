@@ -81,18 +81,17 @@ function Glyph({ children }: { children: React.ReactNode }) {
  */
 function Row({ at, tone, village = false, children }: { at: number; tone: Tone; village?: boolean; children: React.ReactNode }) {
   return (
-    <div
-      className={cn(
-        "grid grid-cols-[4rem_0.75rem_minmax(0,1fr)] items-start gap-x-2.5 rounded-md px-2 py-[7px]",
-        village && "front-soft bg-[rgba(199,125,255,0.05)]",
-      )}
-    >
+    <div className={cn("grid grid-cols-[4rem_0.75rem_minmax(0,1fr)] items-start gap-x-2.5 rounded-md px-2 py-[7px]", village && "stage-soft")}>
       <time dateTime={new Date(at).toISOString()} className="pt-px font-mono text-[0.6875rem] leading-5 text-faint tabular-nums">
         {formatClock(at)}
       </time>
+      {/* the rail: solid through the real system, dashed once the fact happens inside the village */}
       <span
         aria-hidden
-        className="relative flex justify-center self-stretch before:absolute before:-inset-y-[8px] before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-line"
+        className={cn(
+          "relative flex justify-center self-stretch before:absolute before:-inset-y-[8px] before:left-1/2 before:-translate-x-1/2",
+          village ? "before:w-0 before:border-l before:border-dashed before:border-[var(--front-line)]" : "before:w-px before:bg-line",
+        )}
       >
         <span className={cn("relative z-[1] mt-1.5 size-2 rounded-full", NODE[tone])} />
       </span>
@@ -285,7 +284,7 @@ function CallRow({ item }: { item: Extract<TimelineItem, { kind: "call" }> }) {
           <p
             className={cn(
               "rounded-xl px-3 py-1.5 text-[0.8125rem] leading-5",
-              desk ? "front-soft rounded-tl-sm bg-decoy-tint text-ink" : "real-line rounded-tr-sm bg-solid text-ink",
+              desk ? "stage-soft rounded-tl-sm text-ink" : "real-line rounded-tr-sm bg-solid text-ink",
             )}
           >
             {item.text}

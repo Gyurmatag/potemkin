@@ -1,4 +1,5 @@
 import { CircleCheck, ShieldAlert } from "lucide-react";
+import { Term } from "@/components/term";
 import type { Counters, RunState } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatCount } from "./format";
@@ -27,7 +28,7 @@ export function PerimeterStrip({
         <Segment label="Protected target" className="min-w-[13rem]">
           <span className="truncate font-mono text-[0.8125rem] font-medium text-ink">{targetHost ?? "Not configured"}</span>
         </Segment>
-        <Segment label="Real flag">
+        <Segment label={<Term term="realFlag">Real flag</Term>}>
           {counters === null ? (
             <Pending />
           ) : realFlagTouched ? (
@@ -42,16 +43,22 @@ export function PerimeterStrip({
             </span>
           )}
         </Segment>
-        <Segment label="In the village now">
+        <Segment
+          label={
+            <>
+              In the <Term term="village">village</Term> today
+            </>
+          }
+        >
           {counters === null ? (
             <Pending />
           ) : (
             <span className={cn("tabular-nums", counters.inVillage > 0 ? "text-decoy" : "text-ink-2")}>
-              {formatCount(counters.inVillage)} {counters.inVillage === 1 ? "shadow" : "shadows"}
+              {formatCount(counters.inVillage)} {counters.inVillage === 1 ? "session" : "sessions"}
             </span>
           )}
         </Segment>
-        <Segment label="Reported on chain today">
+        <Segment label={<Term term="threatLedger">Reported to the ThreatLedger</Term>}>
           {counters === null ? (
             <Pending />
           ) : (
@@ -60,7 +67,7 @@ export function PerimeterStrip({
             </span>
           )}
         </Segment>
-        <Segment label="Self-test">
+        <Segment label={<Term term="selfTest">Self-test</Term>}>
           <RunValue run={run} />
         </Segment>
       </div>
@@ -69,7 +76,7 @@ export function PerimeterStrip({
   );
 }
 
-function Segment({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+function Segment({ label, className, children }: { label: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
     <div className={cn("flex min-w-[9.5rem] flex-1 flex-col justify-center gap-0.5 px-4 py-2", className)}>
       <span className="text-[0.6875rem] leading-4 text-muted-foreground">{label}</span>

@@ -180,6 +180,7 @@ async function fetchStatus(): Promise<StatusResponse | { error: string }> {
 function RowsSkeleton({ count }: { count: number }) {
   return (
     <div className="flex flex-col gap-3 px-4 py-3" aria-busy="true" aria-label="Loading">
+      <p className="text-[0.8125rem] text-muted-foreground">Calling each system now. A slow one answers when its timeout runs out, so this can take a moment.</p>
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="flex items-center gap-3">
           <Skeleton className="size-4 rounded-full" />

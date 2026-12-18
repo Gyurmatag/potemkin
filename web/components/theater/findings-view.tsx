@@ -414,7 +414,7 @@ function FindingPanel({ finding, onChanged }: { finding: FindingDetail; onChange
                 key={`${request.at}:${index}`}
                 className={cn(
                   "grid grid-cols-[4rem_2rem_minmax(0,1fr)_1.75rem_auto_auto] items-center gap-x-2.5 rounded-md px-2 py-1",
-                  request.servedByDecoy && "front-soft bg-[rgba(199,125,255,0.05)]",
+                  request.servedByDecoy && "stage-soft",
                   evidence.workingRequest && request.at === evidence.workingRequest.at && request.path === evidence.workingRequest.path && "bg-veil-2",
                 )}
               >

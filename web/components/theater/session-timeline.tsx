@@ -100,8 +100,8 @@ export function TimelineLegend({ className }: { className?: string }) {
         Real system
       </span>
       <span className="flex items-center gap-1.5">
-        <span aria-hidden className="front h-2.5 w-4 rounded-[3px] bg-decoy-tint" />
-        Village (decoy)
+        <span aria-hidden className="stage h-2.5 w-4 rounded-[3px]" />
+        Village, a decoy
       </span>
       <span aria-hidden className="h-3 w-px bg-line" />
       <LegendDot className="bg-warn">Suspect</LegendDot>

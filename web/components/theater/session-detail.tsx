@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { EmptyState } from "@/components/brand-mark";
 import { PageHeader, StatStrip } from "@/components/page-header";
+import { Term } from "@/components/term";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTheater } from "@/hooks/use-theater";
@@ -143,9 +144,9 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
           </Panel>
 
           <Panel
-            title="Village"
+            title={<Term term="village">Village</Term>}
             description="The session's own Daytona sandbox, running a decoy copy of the app."
-            className={session?.shadowId ? "front border-[var(--front-line)]" : undefined}
+            className={session?.shadowId ? "stage" : undefined}
           >
             {session?.shadowId ? (
               <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[0.8125rem]">
@@ -167,7 +168,7 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
             )}
           </Panel>
 
-          <Panel title="Canary wallet" description="A small testnet wallet whose key sits in the village. Draining it reveals the attacker's address.">
+          <Panel title={<Term term="canary">Canary wallet</Term>} description="A small testnet wallet whose key sits in the village. Draining it reveals the attacker's address.">
             {detail?.canary ? (
               <dl className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-[0.8125rem]">
                 <dt className="text-muted-foreground">Wallet</dt>
@@ -195,7 +196,7 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
             )}
           </Panel>
 
-          <Panel title="Honeytokens" description="Credentials issued to this session only. Using one confirms it.">
+          <Panel title={<Term term="honeytoken">Honeytokens</Term>} description="Credentials issued to this session only. Using one confirms it.">
             {detail && detail.honeytokens.length > 0 ? (
               <ul className="flex flex-col divide-y divide-line text-[0.8125rem]">
                 {detail.honeytokens.map((token) => (
@@ -218,7 +219,7 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
             {detail && detail.artifacts.length > 0 ? (
               <ul className="flex flex-col gap-px">
                 {detail.artifacts.map((artifact) => (
-                  <li key={artifact.path} className="front-soft grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-md bg-[rgba(199,125,255,0.05)] px-2 py-1.5">
+                  <li key={artifact.path} className="stage-soft grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-md px-2 py-1.5">
                     <span className="truncate font-mono text-xs text-ink" title={artifact.path}>
                       {artifact.path}
                     </span>
@@ -242,9 +243,9 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
   );
 }
 
-function Panel({ title, description, className, children }: { title: string; description?: string; className?: string; children: React.ReactNode }) {
+function Panel({ title, description, className, children }: { title: React.ReactNode; description?: string; className?: string; children: React.ReactNode }) {
   return (
-    <section className={cn("glass flex flex-col overflow-hidden rounded-lg", className)}>
+    <section className={cn("flex flex-col overflow-hidden rounded-lg", className ?? "glass")}>
       <div className="flex flex-col gap-0.5 border-b border-line px-4 py-2.5">
         <h2 className="text-[0.875rem] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
         {description ? <p className="text-[0.75rem] leading-[1.125rem] text-muted-foreground">{description}</p> : null}

@@ -11,7 +11,7 @@ const STATUS_CLASSES: Record<SessionStatus, string> = {
   normal: "bg-veil-2 text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]",
   suspect: "bg-warn-tint text-warn shadow-[inset_0_0_0_1px_rgba(255,181,71,0.32)]",
   confirmed: "bg-bad-tint text-bad shadow-[inset_0_0_0_1px_rgba(255,77,109,0.45)]",
-  village: "front bg-decoy-tint text-decoy",
+  village: "stage text-decoy",
 };
 
 const DOT_CLASSES: Record<SessionStatus, string> = {

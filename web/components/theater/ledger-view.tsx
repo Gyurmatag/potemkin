@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useMemo } from "react";
 import { EmptyState } from "@/components/brand-mark";
 import { PageHeader, StatStrip } from "@/components/page-header";
+import { Term } from "@/components/term";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConsoleJson } from "@/hooks/use-console-json";
@@ -43,13 +44,24 @@ export function LedgerView() {
     return [...byAddress.values()];
   }, [data]);
 
-  const pending = <span className="h-3 w-10 animate-pulse rounded-full bg-veil-2" aria-label="Loading" />;
+  const pending = ledger.error ? (
+    <span className="font-normal text-faint" title={ledger.error}>
+      n/a
+    </span>
+  ) : (
+    <span className="h-3 w-10 animate-pulse rounded-full bg-veil-2" aria-label="Loading" />
+  );
 
   return (
     <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 pt-5 pb-6 sm:px-6">
       <PageHeader
         title="Ledger"
-        description="Attacker wallets reported to the ThreatLedger contract on the Avalanche Fuji testnet. Any company or contract can check this list; the BountyVault refuses to pay a reported address."
+        description={
+          <>
+            Attacker wallets reported to the <Term term="threatLedger">ThreatLedger</Term> contract on the Avalanche Fuji testnet, each one found by a
+            drained <Term term="canary">canary</Term>. Any company or contract can check this list.
+          </>
+        }
         actions={
           <Button variant="outline" size="sm" onClick={ledger.reload} disabled={ledger.loading}>
             <RefreshCw aria-hidden className={ledger.loading ? "animate-spin" : undefined} />
@@ -86,6 +98,10 @@ export function LedgerView() {
               </p>
             ) : (
               <div className="flex flex-col gap-3 p-4" aria-busy="true" aria-label="Reading the chain">
+                <p className="text-[0.8125rem] text-muted-foreground">
+                  Reading the ThreatLedger&apos;s events from Avalanche Fuji. Each row will be an attacker wallet, the hash of the evidence
+                  against it and the transaction that reported it.
+                </p>
                 {Array.from({ length: 3 }, (_, index) => (
                   <Skeleton key={index} className="h-8" />
                 ))}
