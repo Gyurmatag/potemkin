@@ -23,6 +23,7 @@ import {
   utcDay,
   type ConfirmedSessionRow,
 } from "@/components/theater/attacker-cost";
+import { ATTACKER_USAGE_CACHE_KEY, type CachedAttackerUsage } from "@/lib/attacker/usage-cache";
 
 /**
  * Server-side readers behind the console APIs (GET /api/sessions, /api/sessions/[id], /api/metrics).
@@ -277,9 +278,31 @@ export async function readMetrics(now = Date.now()): Promise<MetricsResponse> {
   const [confirmed, totals] = await Promise.all([confirmedRows(since), dailyTotals(since)]);
   sources.push({ name: "D1", ok: true });
 
-  // Our attacker's usage arrives with RunStateUpdate.usage (task 08) but has no store yet, and the
-  // AI Gateway log / Daytona spend is not read yet: both stay null (unknown), never estimated.
-  sources.push({ name: "Attacker usage (runner reports)", ok: false });
+  let attackerUsage: { tokens: number; costUsd: number | null } | null = null;
+  let attackerUsageOk = false;
+  try {
+    const cached = await withTimeout(
+      exports.Theater.getByName("main").readCache(ATTACKER_USAGE_CACHE_KEY, 30 * 24 * 60 * 60_000),
+      THEATER_TIMEOUT_MS,
+      "attacker usage cache",
+    );
+    if (cached && typeof cached === "object" && "inputTokens" in cached && "outputTokens" in cached) {
+      const usage = cached as CachedAttackerUsage;
+      attackerUsage = {
+        tokens: Math.max(0, usage.inputTokens) + Math.max(0, usage.outputTokens),
+        costUsd: usage.costUsd ?? null,
+      };
+      attackerUsageOk = true;
+    }
+  } catch (error) {
+    console.warn(
+      JSON.stringify({
+        msg: "metrics: attacker usage cache failed",
+        error: error instanceof Error ? error.name : "error",
+      }),
+    );
+  }
+  sources.push({ name: "Attacker usage (runner reports)", ok: attackerUsageOk });
   sources.push({ name: "Defender cost (AI Gateway, Daytona)", ok: false });
   // D1 artifacts keep output tokens only; input tokens are not stored there.
   sources.push({ name: "Generation input tokens", ok: false });
@@ -290,7 +313,7 @@ export async function readMetrics(now = Date.now()): Promise<MetricsResponse> {
       confirmed,
       honeytokensUsed: totals.honeytokensUsed,
       canariesDrained: totals.canariesDrained,
-      attackerUsage: null,
+      attackerUsage,
       defenderCostUsd: null,
     }),
     generation: {

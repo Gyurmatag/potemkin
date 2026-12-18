@@ -247,7 +247,11 @@ export interface TheaterRpc {
   publish(event: TheaterEvent): Promise<void>;
   enqueueLaunch(): Promise<{ launchId: string; state: LaunchState } | { busy: true; run: RunState }>;
   takePendingLaunch(): Promise<{ launchId: string; requestedAt: number } | null>;
-  setRunState(launchId: string, state: "running" | "done"): Promise<RunState>;
+  setRunState(
+    launchId: string,
+    state: "running" | "done",
+    usage?: RunStateUpdate["usage"],
+  ): Promise<RunState>;
   counters(): Promise<Counters>;
   snapshot(): Promise<Extract<TheaterEvent, { type: "snapshot" }>>;
   /** /status result cache (60 s), so a page load never burns Grok or Daytona calls. */

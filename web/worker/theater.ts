@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Address, Hash } from "viem";
 import * as chain from "../lib/chain";
-import type { Counters, LaunchState, RunState, SessionSummary, TheaterEvent, TheaterRpc } from "../lib/types";
+import type { Counters, LaunchState, RunState, RunStateUpdate, SessionSummary, TheaterEvent, TheaterRpc } from "../lib/types";
+import { ATTACKER_USAGE_CACHE_KEY } from "../lib/attacker/usage-cache";
 import * as village from "../lib/village";
 import { TIMERS_TABLE, armAlarm, scheduleTimer, takeDueTimers } from "./do-timers";
 import { randomId, sha256HexOf } from "./edge/crypto";
@@ -203,7 +204,11 @@ export class Theater extends DurableObject<Env> implements TheaterRpc {
   }
 
   /** pending -> running -> done; "done" is final. Unknown launch ids return null. */
-  async setRunState(launchId: string, state: "running" | "done"): Promise<RunState> {
+  async setRunState(
+    launchId: string,
+    state: "running" | "done",
+    usage?: RunStateUpdate["usage"],
+  ): Promise<RunState> {
     const row = this.ctx.storage.sql.exec<LaunchRow>("SELECT * FROM launches WHERE id = ?", launchId).toArray()[0];
     if (!row) return null;
     if (row.state !== "done" && row.state !== state) {
@@ -211,7 +216,13 @@ export class Theater extends DurableObject<Env> implements TheaterRpc {
       this.ctx.storage.sql.exec("UPDATE launches SET state = ?, updated_at = ? WHERE id = ?", state, now, launchId);
       const run: RunState = { launchId, state, requestedAt: row.requested_at, updatedAt: now };
       await this.publish({ type: "run", at: now, run });
+      if (state === "done" && usage) {
+        await this.writeCache(ATTACKER_USAGE_CACHE_KEY, { ...usage, recordedAt: now });
+      }
       return run;
+    }
+    if (state === "done" && usage) {
+      await this.writeCache(ATTACKER_USAGE_CACHE_KEY, { ...usage, recordedAt: Date.now() });
     }
     return { launchId, state: row.state, requestedAt: row.requested_at, updatedAt: row.updated_at };
   }
