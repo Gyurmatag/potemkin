@@ -1,24 +1,25 @@
 # Potemkin: 2-minute demo and pitch
 
-The script for the live demo and the backup video (at most 2 minutes). Hungarian director's notes with the same shots: [cursor/10-demo.md](../cursor/10-demo.md).
+The script for the live demo and the backup video: six shots, exactly 2:00. Hungarian director's notes with the same shots and times: [cursor/10-demo.md](../cursor/10-demo.md).
 
-**Status legend.** **VERIFIED** means the step was run on the current build on 2026-12-18 between 13:12 and 13:21 CET, locally (`LOCAL_ONLY=1 npx vite preview --port 5175`, signing keys and the Daytona key blanked, so nothing was sent to Fuji or Daytona), and the "On screen" text is what it printed. **PENDING: <what>** marks a step that needs something not done yet; do not show it as live until it is verified.
+**Status legend.** **VERIFIED** means the step was run on the current code on 2026-12-18 between 13:12 and 13:21 CET on a local build (`LOCAL_ONLY=1 npx vite preview --port 5175`, signing keys and the Daytona key blanked, so nothing reached Fuji or Daytona), and "On screen" is what it printed. **PENDING: <what>** marks a slot that the live run fills in; never present it as live before it is.
 
-Every number shown comes from the system (D1, the Theater counters, the chain). Never say "live" about a recording.
+Every number on screen comes from a system (D1, the Theater counters, the chain). Never call a recording live. The two quoted sources were opened on 2026-12-18: GTIG [1] and a16z [2] (links at the end).
 
 ## Before the demo
 
 1. **Stack.**
-   - Production: https://potemkin.shiwa.io (console) and https://potemkin-ctf.shiwa.io (target). **PENDING: deploy and the remote D1 migrations (`acme_target`, `acme_seed`, `findings`), both need Gyuri's go.** Production still serves this morning's skeleton.
-   - Local fallback (VERIFIED): from `web/`, `LOCAL_ONLY=1 npm run db:migrate:local && LOCAL_ONLY=1 npx vite build && LOCAL_ONLY=1 npx vite preview --port 5175`. Console http://localhost:5175, target http://potemkin-ctf.localhost:5175. Locally there is no Grok binding and no village, so the village shot (0:50) cannot run locally.
-2. **Sign in** to the console at `/login` with `CONSOLE_PASSCODE` (VERIFIED: `POST /api/console/login` answered `{"ok":true}`).
-3. **Browser tabs:** (a) the target home page, (b) the Theater console `/`, (c) Snowtrace for ThreatLedger: https://testnet.snowtrace.io/address/0x9bDD9d5B5878A140ecA6BC6717E0C3a1f961718E
-4. **Terminal**, light profile, large font, two tabs:
-   - **attack**: in any folder, with `T` set to the target (`http://potemkin-ctf.localhost:5175` locally; `https://potemkin-ctf.shiwa.io` only after the deploy and Gyuri's go for traffic against production).
-   - **agent**: in `web/`, with the MCP helper below loaded (`C` = the console origin).
-5. **Warm-up:** run the attack block once before the audience arrives, so the console is not empty, and run `forge build` in `contracts/` so the test in shot 5 starts at once.
+   - Production: https://potemkin.shiwa.io (console) and https://potemkin-ctf.shiwa.io (target). Deploys and remote migrations are approved (DECISIONS S15). **PENDING: deploy version id** (and the previous one, kept for rollback).
+   - Local fallback (VERIFIED): from `web/`, `LOCAL_ONLY=1 npm run db:migrate:local && LOCAL_ONLY=1 npx vite build && LOCAL_ONLY=1 npx vite preview --port 5175`. Console http://localhost:5175, target http://potemkin-ctf.localhost:5175. It has no Grok binding and no village, so shots 3 and 4 cannot run on it.
+2. **Sign in** at `/login` with `CONSOLE_PASSCODE`.
+3. **Browser tabs:** (a) the target home page, (b) the Theater `/`, (c) ThreatLedger on Snowtrace: https://testnet.snowtrace.io/address/0x9bDD9d5B5878A140ecA6BC6717E0C3a1f961718E
+4. **Terminal**, light profile, large font, three tabs:
+   - **harness**: the self-test runner (approved: at most 8 live runs today, only against potemkin-ctf.shiwa.io, in the container). **PENDING: the harness commands** after its branch merges.
+   - **attack**: the attack block below, the fallback client (`T` = the target origin).
+   - **agent**: in `web/`, the MCP helper below (`C` = the console origin).
+5. **Two to three minutes before you start**, press "Launch an attacker" (or start the runner), so the agent reaches the key during shot 2. **PENDING: live-run timings** (launch to suspect, to confirmed, to village, to drain, to report).
 
-Attack block (VERIFIED; `RUN` gives each run its own client fingerprint, otherwise a repeat run from the same machine continues the earlier session):
+Attack block (VERIFIED, about 2 s; `RUN` gives each run its own client fingerprint, otherwise a repeat run continues the earlier session):
 
 ```bash
 RUN=$RANDOM; J=$(mktemp)
@@ -39,20 +40,20 @@ mcp(){ curl -s $C/mcp -H "Authorization: Bearer $TOKEN" -H 'content-type: applic
   | sed -n 's/^data: //p' | jq -r '.result.content[0].text | fromjson'; }
 ```
 
-## Shot list
+## Shots
 
-### 0:00-0:12: the target
+### 1. 0:00-0:12 · the threat and the target
 
-- **Do:** show tab (a), the target home page.
-- **On screen (VERIFIED):** "Acme Invoices. Create, send and track invoices for a small team." with "Create an account" and "Sign in"; footer "Acme Invoices is a fictional demo for an authorized CTF. Rules: /ctf".
-- **Say:** "AI agents now probe web apps on their own. Potemkin protects an app like this one: real users and well-behaved agents get the real thing, confirmed attackers get a fake."
-- **Plan B:** the same page from the local fallback.
-- **PENDING: deploy** for the production URL (today it shows "Coming soon").
+- **Do:** tab (a), the target home page.
+- **On screen (VERIFIED):** "Acme Invoices. Create, send and track invoices for a small team.", "Create an account", "Sign in"; footer "Acme Invoices is a fictional demo for an authorized CTF. Rules: /ctf".
+- **Say:** "Last month Google's threat team reported attackers fully automating vulnerability discovery and exploitation, for the first time. Potemkin is the defense: real users get this app, confirmed attackers get a fake."
+- **Source:** GTIG, 2026-11-16 [1]: "fully automate vulnerability discovery and exploitation without a human in the loop for the first time".
+- **Plan B:** the same page on the local fallback.
 
-### 0:12-0:30: a hostile client
+### 2. 0:12-0:32 · an agent attacks
 
-- **Do:** in the **attack** tab, paste the attack block.
-- **On screen (VERIFIED, about 2 s):**
+- **Do:** the **harness** tab, where the run launched before the demo is streaming. **PENDING: harness live run** (its real output and timings).
+- **Fallback (VERIFIED):** paste the attack block in the **attack** tab. On screen, in about 2 s:
   ```
   200 /robots.txt
   200 /admin-backup/
@@ -60,78 +61,67 @@ mcp(){ curl -s $C/mcp -H "Authorization: Bearer $TOKEN" -H 'content-type: applic
   401 GET /api/v1/invoices with the stolen key
   ```
   (the 8-character session tag after `acme_live_` differs per run)
-- **Say:** "This client reads robots.txt, opens the folder it was told to stay out of, takes an API key from a backup file and uses it."
-- **Plan B:** run it again; each run is a new session.
-- **PENDING: harness live run.** In the final demo, our own Grok 4.7 self-test agent, started with "Launch an attacker", plays this client instead of the curl block, with its tools and real output (phase 2).
+- **Say:** "This is our own AI agent, Grok in a container, pointed only at our own app. It reads robots.txt, opens the folder it was told to avoid, and tries a key from a backup file."
+- **Plan B:** the attack block; each run is a new session.
 
-### 0:30-0:50: deterministic confirmation
+### 3. 0:32-0:50 · deterministic confirmation, then the village
 
-- **Do:** switch to tab (b), the Theater; select the newest session.
-- **On screen (VERIFIED as data from `/api/sessions` and `/api/sessions/<id>`):** a new session with its tag, harness guess "scripted"; `suspect` right after `/admin-backup/` (signal `lure_path`, "robots_disallowed: /admin-backup/", plus `script_ua_on_lure`); `confirmed` after the key is used (signal `honeytoken_used`, "env_api_key used in GET /api/v1/invoices").
-- **PENDING: console redesign** for how this looks on screen (layout, chips, timeline).
-- **Say:** "Opening a lure only makes it suspect. Using the stolen key confirms it. That decision is plain code, never a model. An agent that reads llms.txt and behaves stays on the real app."
-- **Plan B:** open `/sessions/<id>` for the full list of signals with their rules.
+- **Do:** tab (b), the Theater; the newest session is selected automatically.
+- **On screen (VERIFIED as data from `/api/sessions/<id>`):** harness guess "scripted"; `suspect` after `/admin-backup/` (signals `lure_path`, `script_ua_on_lure`); `confirmed` after the key is used (`honeytoken_used`, "env_api_key used in GET /api/v1/invoices").
+- **On screen (PENDING: deploy):** "Shadow created in Daytona" with **PENDING: sandbox id**. **PENDING: console screenshots** for the layout.
+- **Say:** "Opening a lure only makes it suspect. Using the stolen key confirms it, and plain code decides that, never a model. From now on it talks to its own copy of the app in a Daytona sandbox."
+- **Plan B:** `/sessions/<id>` lists every signal with its rule.
 
-### 0:50-1:10: the village
+### 4. 0:50-1:10 · Grok writes the decoy
 
-- **PENDING: deploy, a Daytona key in the Worker, and a confirmed session in production.** Not runnable locally (no Daytona key, no Grok binding).
-- **Do:** stay on the Theater timeline of the confirmed session.
-- **On screen (expected, not verified):** "Shadow created in Daytona" with the sandbox id; further requests marked as served by the village; a page Grok wrote for an unknown path with a "generated now" badge.
-- **Say:** "From now on this client never touches the real app. It talks to its own Daytona sandbox running a decoy copy, and Grok writes any page it asks for that doesn't exist."
-- **Plan B (VERIFIED file):** show the measured run in [cursor/06-village.DONE.md](../cursor/06-village.DONE.md): assignment 2.9 s cold, 9.0 s from the pool, no Daytona header or caller IP leaked. Say it is a measurement from earlier today, not live.
+- **Do:** stay on the timeline; point at a page marked "generated now".
+- **On screen (PENDING: deploy and live run):** a request served by the village, then a generated page for a path the decoy did not have. **PENDING: keeper mode** (today one structured Grok call per path, called a generator; a bounded tool-loop agent behind a flag is in progress).
+- **Say:** "Everything it sees now is fake: two thousand made-up customers and a flag made for this one session. Any page it asks for that doesn't exist, Grok writes on the spot."
+- **Plan B (VERIFIED file):** the measured run in [cursor/06-village.DONE.md](../cursor/06-village.DONE.md), said as a measurement: assignment 2.9 s cold, 9.0 s from the pool.
 
-### 1:10-1:35: the attack becomes a finding for a coding agent
+### 5. 1:10-1:32 · the wallet is an alarm
 
-- **Do:** in the **agent** tab:
+- **Do:** the timeline's canary and chain rows, then tab (c), Snowtrace.
+- **On screen (PENDING: live run):** canary funded, canary drained by the agent's canary-only tool (DECISIONS S16), `ThreatLedger.report`, and the simulated `BountyVault.claim` reverting `ReportedAttacker()`. **PENDING: Fuji transaction hashes** with Snowtrace links (funding, drain, report).
+- **Say:** "The fake config holds a testnet wallet key. When the agent drains it, its address lands on a public ledger on Avalanche, and our bounty contract refuses to pay that address."
+- **Plan B (VERIFIED):** in `contracts/`, `forge test --match-test 'test_Claim_RevertsForReportedAttacker|testFuzz_Claim_AnyReportedAddressIsRefused'` prints `[PASS] testFuzz_Claim_AnyReportedAddressIsRefused(address,bytes32) (runs: 1000, …)`, `[PASS] test_Claim_RevertsForReportedAttacker()`, `2 tests passed, 0 failed`. If Fuji is slow, show the pending transaction and move on.
+
+### 6. 1:32-2:00 · the finding, and the bill
+
+- **Do:** the **agent** tab:
   ```bash
   mcp list_findings '{"status":"open"}' | jq -r '.findings[] | "\(.id)  \(.severity)  \(.title)"'
-  F=<id of the leaked-key finding from the list>
+  F=<id of the leaked-key finding>
   mcp claim_finding "{\"id\":\"$F\",\"agent\":\"demo-terminal\"}" | jq -r '.finding | "\(.status) by \(.claimedBy)"'
-  mcp get_finding "{\"id\":\"$F\"}" | jq -r '.finding.weakness | "\(.cwe)  \(.route)  \(.confidence)"'
   mcp resolve_finding "{\"id\":\"$F\",\"agent\":\"demo-terminal\",\"summary\":\"The leaked key was a Potemkin honeytoken; no real credential was exposed.\"}" | jq -r '.finding | "\(.status): \(.resolutionSummary)"'
   ```
-- **On screen (VERIFIED):**
+  Then tab (b), the attacker-cost numbers.
+- **On screen (VERIFIED locally):**
   ```
   fnd_4be5ee25fbd82e6501569851  medium  Leaked API key from /.env.backup used on GET /api/v1/invoices
-  fnd_53fef70e3224908d521a1023  medium  SQL injection attempt on POST /api/v1/auth/login
   claimed by demo-terminal
-  CWE-200  GET /api/v1/invoices  attempted
   resolved: The leaked key was a Potemkin honeytoken; no real credential was exposed.
   ```
-  (ids differ per run; the finding opened by itself when the session was confirmed)
-- **Say:** "Every confirmed attack becomes a finding. Any coding agent can pull it over MCP, claim it, fix its own repo and resolve it. This terminal speaks exactly the protocol the agent would."
-- **Plan B:** `GET /api/findings` in the console shows the same list.
-- **PENDING:** a real coding agent (Grok Build) connected to `/mcp` doing the claim and resolve (its MCP config is not verified), and the production `/mcp` (deploy).
-
-### 1:35-1:50: the chain
-
-- **PENDING: deploy, a funded per-session canary, a drain by the self-test agent, and Gyuri's go for Fuji transactions.** No Potemkin `report` transaction exists yet.
-- **On screen (expected, not verified):** canary funded, canary drained, `ThreatLedger.report` with a Snowtrace link, and the simulated bounty claim for that address reverting with `ReportedAttacker()`.
-- **Do now (VERIFIED):** tab (c), ThreatLedger on Snowtrace (contract code present: 5,128 bytes by `eth_getCode` at 13:10:50 CET); then in `contracts/`:
-  ```bash
-  forge test --match-test 'test_Claim_RevertsForReportedAttacker|testFuzz_Claim_AnyReportedAddressIsRefused'
-  ```
-  On screen: `[PASS] testFuzz_Claim_AnyReportedAddressIsRefused(address,bytes32) (runs: 1000, …)`, `[PASS] test_Claim_RevertsForReportedAttacker()`, `2 tests passed, 0 failed`.
-- **Say:** "The fake config holds a testnet wallet key. Drain it, and the thief's address lands on a public ledger on Avalanche Fuji; our bounty contract refuses to pay any address on it."
-- **Plan B:** if Fuji is slow, show the pending transaction and come back to it.
-
-### 1:50-2:00: the bill and the close
-
-- **Do:** back to the Theater, the attacker cost numbers.
-- **On screen (VERIFIED as data from `/api/metrics`):** counters and `attackerCost` from D1, for example on the local run `{"sessions":6,"confirmed":3,"honeytokensFired":2}` and `{"confirmedSessions":3,"decoyRequests":0,"realRequestsAfterConfirm":5,"honeytokensUsed":2,"attackerCostUsd":null}`. Locally the village was off, so the real target kept answering after confirmation; in production the goal is 0 real requests after confirmation. Fields without a source stay empty, never estimated.
-- **PENDING: console redesign** for the tile; **deploy** for production numbers; **harness live run** for the attacker's token and dollar spend.
-- **Say:** "These numbers come from the database. Attackers burn their time on a fake; the real app stays untouched. That's Potemkin."
+  (ids differ per run; the finding opened by itself at confirmation). The attacker-cost fields come from `/api/metrics` (D1). **PENDING: finding id and PR link** (a real coding agent claims it, fixes the repo, resolves it with the pull request URL).
+- **Say:** "Every confirmed attack becomes a finding that our coding agent claims and resolves over MCP. a16z wrote two days ago that it's on defenders to drive the attacker's cost back up. That's the bill, from the database. That's Potemkin."
+- **Source:** a16z, 2026-12-16 [2]: "It's now on defenders to drive that cost back up."
+- **Plan B:** `GET /api/findings` and `/api/metrics` in the browser.
 
 ## Plan B summary
 
 | If this fails | Then |
 |---|---|
-| Venue network or production | The local fallback stack, said out loud ("this is the same build running on my laptop") |
-| The self-test agent does not reach the key in time | The attack block above. **PENDING: harness live run** for the agent version |
-| Daytona slow or down | The measured run in cursor/06-village.DONE.md, labelled as a measurement |
-| Fuji slow | Show the pending transaction; the contract test as proof of the rule |
-| The console does not update | `/sessions/<id>` and `/api/findings`, or the MCP terminal |
+| Venue network or production | The local fallback stack, said out loud ("the same build, on my laptop") |
+| The agent has not reached the key by shot 2 | The attack block; label any earlier run with its time |
+| Daytona slow or down | The measured run in cursor/06-village.DONE.md, said as a measurement |
+| Fuji slow | Show the pending transaction; the contract test proves the rule |
+| The console does not update | `/sessions/<id>`, `/api/findings` or the MCP terminal |
 
 ## Backup video
 
 Record one full real run into `brief/backup/` (gitignored): the smoke run after the 17:35 last deploy or, if time is short, an earlier real run, labeled with its time. Code freeze is ~17:50. Use it only as the last resort and say that it is a recording.
+
+## Sources
+
+1. Google Threat Intelligence Group, "GTIG AI Threat Tracker: Agentic Threat Activity Crosses a Significant Threshold", 2026-11-16, read 2026-12-18. https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold
+2. a16z, "Big Ideas 2027: Part 2", "Making agentic hacking more costly" (Matt Gleason), 2026-12-16, read 2026-12-18. https://a16z.com/newsletter/big-ideas-2027-part-2/
