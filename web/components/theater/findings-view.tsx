@@ -1,8 +1,10 @@
 "use client";
 
-import { ArrowUpRight, Bot, CircleCheck, CircleDot, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Bot, CircleCheck, CircleDot, Hand, RefreshCw } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { EmptyState } from "@/components/brand-mark";
 import { PageHeader, StatStrip } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -40,10 +42,15 @@ export function FindingsView() {
   const version = useMemo(() => state.events.filter((event) => event.type === "finding").length, [state.events]);
   const list = useConsoleJson<FindingsListResponse>("/api/findings", version, 2_000);
   const findings = list.data?.findings ?? null;
+  const linked = useSearchParams().get("finding");
   const [picked, setPicked] = useState<string | null>(null);
-  const selectedId = picked ?? findings?.[0]?.id ?? null;
+  const selectedId = picked ?? (linked && findings?.some((item) => item.id === linked) ? linked : null) ?? findings?.[0]?.id ?? null;
   const detail = useConsoleJson<FindingResponse>(selectedId ? `/api/findings/${encodeURIComponent(selectedId)}` : null, version, 2_000);
   const finding = detail.data && detail.data.finding.id === selectedId ? detail.data.finding : null;
+  const reloadBoth = () => {
+    list.reload();
+    detail.reload();
+  };
 
   const counts = useMemo(() => {
     const result: Record<FindingStatus, number> = { open: 0, claimed: 0, resolved: 0 };
@@ -110,7 +117,7 @@ export function FindingsView() {
 
         <Card className="gap-0 rounded-lg py-0 lg:h-[max(30rem,calc(100dvh-var(--header-h)-11.5rem))]">
           {finding ? (
-            <FindingPanel finding={finding} />
+            <FindingPanel key={finding.id} finding={finding} onChanged={reloadBoth} />
           ) : selectedId && detail.error ? (
             <EmptyState>{detail.error}</EmptyState>
           ) : selectedId ? (
@@ -219,17 +226,66 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function FindingPanel({ finding }: { finding: FindingDetail }) {
+function FindingPanel({ finding, onChanged }: { finding: FindingDetail; onChanged: () => void }) {
   const { weakness, evidence } = finding;
   const counts = evidence.requestCounts;
   const requests = evidence.requests.slice(-EVIDENCE_ROWS).toReversed();
+  const [resolving, setResolving] = useState(false);
+  const [name, setName] = useState("");
+  const [sending, setSending] = useState<"claim" | "resolve" | null>(null);
+
+  const act = async (action: "claim" | "resolve", body: Record<string, string>) => {
+    setSending(action);
+    try {
+      const response = await fetch(`/api/findings/${encodeURIComponent(finding.id)}/${action}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(name.trim() ? { ...body, name: name.trim() } : body),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        toast.error(data?.error ?? `The finding did not change (HTTP ${response.status}).`);
+        return false;
+      }
+      toast.success(action === "claim" ? "Finding claimed" : "Finding resolved");
+      onChanged();
+      return true;
+    } catch {
+      toast.error("The request did not reach the console.");
+      return false;
+    } finally {
+      setSending(null);
+    }
+  };
+
   return (
     <>
       <div className="flex flex-col gap-2 border-b border-line px-5 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Severity severity={finding.severity} />
-          <StatusTag finding={finding} />
-          <span className="font-mono text-[0.6875rem] text-faint">{finding.id}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Severity severity={finding.severity} />
+            <StatusTag finding={finding} />
+            <span className="font-mono text-[0.6875rem] text-faint">{finding.id}</span>
+          </div>
+          {finding.status !== "resolved" ? (
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="xs"
+                className="rounded-md"
+                disabled={sending !== null}
+                onClick={() => void act("claim", {})}
+                title={finding.status === "claimed" ? "The console can take over a claimed finding" : undefined}
+              >
+                <Hand aria-hidden />
+                {sending === "claim" ? "Claiming…" : finding.status === "claimed" ? "Take over" : "Claim"}
+              </Button>
+              <Button size="xs" className="rounded-md" disabled={sending !== null} aria-expanded={resolving} onClick={() => setResolving((open) => !open)}>
+                <CircleCheck aria-hidden />
+                Resolve
+              </Button>
+            </div>
+          ) : null}
         </div>
         <h2 className="text-[1rem] leading-6 font-semibold tracking-[-0.01em] text-ink">{finding.title}</h2>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] text-muted-foreground tabular-nums">
@@ -247,6 +303,29 @@ function FindingPanel({ finding }: { finding: FindingDetail }) {
           {evidence.confirmedAt !== null ? <span>Confirmed {formatDateTime(evidence.confirmedAt)}</span> : null}
           <span>Updated {formatDateTime(finding.updatedAt)}</span>
         </div>
+        {resolving && finding.status !== "resolved" ? (
+          <ResolveForm
+            sending={sending === "resolve"}
+            name={name}
+            onName={setName}
+            onCancel={() => setResolving(false)}
+            onSubmit={async (summary, url) => {
+              const done = await act("resolve", url ? { summary, url } : { summary });
+              if (done) setResolving(false);
+            }}
+          />
+        ) : finding.status !== "resolved" ? (
+          <label className="flex max-w-xs items-center gap-2 text-[0.6875rem] text-muted-foreground">
+            Acting as
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={60}
+              placeholder="console"
+              className="h-6 min-w-0 flex-1 rounded-md border-0 bg-transparent px-2 text-[0.75rem] text-ink shadow-[inset_0_0_0_1px_var(--line-strong)] outline-none placeholder:text-faint focus-visible:ring-3 focus-visible:ring-ring/50"
+            />
+          </label>
+        ) : null}
       </div>
 
       <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto overscroll-contain px-5 py-4 xl:grid-cols-2">
@@ -373,6 +452,79 @@ function FindingPanel({ finding }: { finding: FindingDetail }) {
         ) : null}
       </div>
     </>
+  );
+}
+
+/** The resolve form, validated inline with the same limits the API enforces (lib/findings/types.ts). */
+function ResolveForm({
+  sending,
+  name,
+  onName,
+  onCancel,
+  onSubmit,
+}: {
+  sending: boolean;
+  name: string;
+  onName: (value: string) => void;
+  onCancel: () => void;
+  onSubmit: (summary: string, url: string | null) => Promise<void>;
+}) {
+  const [summary, setSummary] = useState("");
+  const [url, setUrl] = useState("");
+  const summaryOk = summary.trim().length >= 10 && summary.trim().length <= 2_000;
+  const urlOk = url.trim() === "" || /^https:\/\/\S+$/.test(url.trim());
+  const field =
+    "min-w-0 rounded-md border-0 bg-solid px-2.5 text-[0.8125rem] text-ink shadow-[inset_0_0_0_1px_var(--line-strong)] outline-none placeholder:text-faint focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:shadow-[inset_0_0_0_1px_var(--warn)]";
+  return (
+    <form
+      className="mt-1 flex flex-col gap-2 rounded-md bg-veil p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (summaryOk && urlOk) void onSubmit(summary.trim(), url.trim() || null);
+      }}
+    >
+      <label className="flex flex-col gap-1 text-[0.6875rem] text-muted-foreground">
+        What was fixed
+        <textarea
+          value={summary}
+          onChange={(event) => setSummary(event.target.value)}
+          rows={2}
+          maxLength={2_000}
+          required
+          aria-invalid={summary.length > 0 && !summaryOk ? true : undefined}
+          placeholder="At least 10 characters"
+          className={cn(field, "py-1.5 leading-5")}
+        />
+      </label>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
+        <label className="flex flex-col gap-1 text-[0.6875rem] text-muted-foreground">
+          Link to the fix, optional
+          <input
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            type="url"
+            inputMode="url"
+            maxLength={500}
+            aria-invalid={!urlOk ? true : undefined}
+            placeholder="https://"
+            className={cn(field, "h-7 font-mono text-[0.75rem]")}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-[0.6875rem] text-muted-foreground">
+          Acting as
+          <input value={name} onChange={(event) => onName(event.target.value)} maxLength={60} placeholder="console" className={cn(field, "h-7")} />
+        </label>
+      </div>
+      {!urlOk ? <p className="text-[0.6875rem] text-warn">The link must be an https URL.</p> : null}
+      <div className="flex items-center justify-end gap-1.5">
+        <Button type="button" variant="ghost" size="xs" className="rounded-md" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="xs" className="rounded-md" disabled={!summaryOk || !urlOk || sending}>
+          {sending ? "Resolving…" : "Resolve finding"}
+        </Button>
+      </div>
+    </form>
   );
 }
 

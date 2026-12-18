@@ -1,7 +1,9 @@
 import {
   ArrowRightLeft,
+  ArrowUpRight,
   Bot,
   Box,
+  ClipboardList,
   Flag,
   KeyRound,
   Link2,
@@ -243,6 +245,28 @@ export function TimelineRow({ item }: { item: TimelineItem }) {
       );
     case "call":
       return <CallRow item={item} />;
+    case "finding": {
+      const resolved = item.phase === "resolved";
+      return (
+        <Row at={item.at} tone={resolved ? "ok" : "neutral"}>
+          <Title tone={resolved ? "ok" : "neutral"} icon={<ClipboardList />}>
+            {item.phase === "opened"
+              ? "Finding opened"
+              : item.phase === "claimed"
+                ? `Finding claimed${item.actor ? ` by ${item.actor}` : ""}`
+                : `Finding resolved${item.actor ? ` by ${item.actor}` : ""}`}
+            <a
+              href={`/findings?finding=${encodeURIComponent(item.findingId)}`}
+              className="inline-flex items-center gap-0.5 rounded-[4px] px-1 text-[0.6875rem] font-medium text-muted-foreground outline-none hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Findings
+              <ArrowUpRight aria-hidden className="size-3" />
+            </a>
+          </Title>
+          {item.phase === "opened" ? <Detail>{item.title}</Detail> : null}
+        </Row>
+      );
+    }
   }
 }
 

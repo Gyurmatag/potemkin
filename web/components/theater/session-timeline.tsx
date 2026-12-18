@@ -4,9 +4,10 @@ import { useMemo } from "react";
 import { EmptyState } from "@/components/brand-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConsoleJson } from "@/hooks/use-console-json";
+import type { FindingsListResponse } from "@/lib/findings/types";
 import type { SessionDetailResponse, TheaterEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { chainMatcher, liveItems, mergeTimeline, recordItems, type SessionRow, type TimelineItem } from "./model";
+import { chainMatcher, findingItems, liveItems, mergeTimeline, recordItems, type SessionRow, type TimelineItem } from "./model";
 import { TimelineRow } from "./timeline-row";
 
 /**
@@ -16,13 +17,18 @@ import { TimelineRow } from "./timeline-row";
 export function useSessionTimeline(sessionId: string | null, session: SessionRow | null, events: readonly TheaterEvent[]) {
   const detail = useConsoleJson<SessionDetailResponse>(sessionId ? `/api/sessions/${encodeURIComponent(sessionId)}` : null);
   const current = detail.data && sessionId && detail.data.session.id === sessionId ? detail.data : null;
+  // Only a confirmed session has a finding; the list reloads when the stream reports a finding step.
+  const findingVersion = useMemo(() => events.filter((event) => event.type === "finding").length, [events]);
+  const confirmed = (session ?? current?.session)?.classification === "confirmed";
+  const findings = useConsoleJson<FindingsListResponse>(sessionId && confirmed ? "/api/findings" : null, findingVersion, 2_000);
 
   const items = useMemo<TimelineItem[]>(() => {
     if (!sessionId) return [];
     const known = session ?? current?.session ?? null;
     const match = chainMatcher({ tag: known?.tag ?? "", canaryAddress: known?.canaryAddress ?? null }, events, sessionId);
-    return mergeTimeline(current ? recordItems(current) : [], liveItems(events, sessionId, match));
-  }, [sessionId, session, current, events]);
+    const record = [...(current ? recordItems(current) : []), ...findingItems(findings.data?.findings ?? [], sessionId)];
+    return mergeTimeline(record, liveItems(events, sessionId, match));
+  }, [sessionId, session, current, events, findings.data]);
 
   return { items, detail: current, error: detail.error, loading: detail.loading && !current, status: detail.status, reload: detail.reload };
 }
