@@ -52,7 +52,7 @@ A sötét tokenek `web/app/tokens.css`-ben (WCAG AA). Egy jelentés / szín:
 ## Tilos (mindkét felületen)
 
 - bal oldali színes csík kártyákon
-- fekete vagy majdnem fekete sávok és dobozok, "terminál-zöld a feketén" esztétika
+- scanline, glitch, "terminál-zöld a feketén" hacker-esztétika (a konzol sötét brandje nem ez)
 - visszaszámláló vagy hátralévő idő
-- szlogenszerű szöveg, kis kapitális címkék a címek fölött
+- szlogenszerű szöveg, kis kapitális címkék a címek fölött (eyebrow)
 - valódi cégnév vagy logó
