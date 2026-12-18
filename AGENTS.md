@@ -43,7 +43,7 @@ Run these from `web/` unless noted.
 - **Deploy (ask first):** `npm run deploy`. Secrets: `npm run build && npx cf deploy --prebuilt --secrets-file .dev.vars`
 - **D1:** `npm run db:generate`, `npm run db:migrate:local` (passes `--local`). Only the main agent runs `npm run db:migrate:remote`.
 - **Secret scan:** `npm run secrets:scan`
-- **Decoy** (`decoy/`): `npm ci && npm test`. Build the image from `decoy/Dockerfile`; snapshot per task 06.
+- **Decoy** (`decoy/`): no package of its own. Bundle it from `web/` with `npm run build:decoy` (it also runs before build and typecheck); its tests are `web/tests/village-*`. The sandbox uses the `daytona-small` snapshot (task 06).
 - **Contracts** (`contracts/`): `forge build`, `forge test -vv`, `forge script script/Deploy.s.sol --rpc-url fuji --broadcast` (ask first)
 - **Attacker** (`attacker/`): `npm run harness -- --target https://potemkin-ctf.shiwa.io`; `./grok-build/run.sh` (Docker only)
 
