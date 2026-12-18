@@ -214,6 +214,8 @@ export type SessionSummary = {
   demo: boolean;
   /** Requests seen so far (sent by the console API; the Theater's `session` events should carry it too). */
   requestCount?: number;
+  /** Tier-1 pasteable-tag tenant (DECISIONS S23): the registered site id. Null/absent for edge/CTF sessions. */
+  site?: string | null;
 };
 
 export type LaunchState = "pending" | "running" | "done";

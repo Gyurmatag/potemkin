@@ -29,13 +29,28 @@ export const sessions = sqliteTable(
     shadowId: text("shadow_id"),
     canaryAddress: text("canary_address"),
     demo: integer("demo", { mode: "boolean" }).notNull().default(false),
+    /** Tenant for Tier-1 pasteable-tag sessions (DECISIONS S23): the registered `sites.id`. Null for edge/CTF sessions. */
+    site: text("site"),
   },
   (t) => [
     uniqueIndex("sessions_key_hash_idx").on(t.keyHash),
     uniqueIndex("sessions_tag_idx").on(t.tag),
     index("sessions_last_seen_idx").on(t.lastSeen),
+    index("sessions_site_idx").on(t.site),
   ],
 );
+
+/**
+ * Tier-1 pasteable-tag tenants (DECISIONS S23): a company self-registers a `site` on /onboarding, then
+ * pastes `<script src="/tag.js" data-site="<id>" defer></script>`. Demo-only; no billing or real auth
+ * (Tier-1 MVP). No FK from sessions.site -> sites.id on purpose: SQLite cannot add an FK via ALTER.
+ */
+export const sites = sqliteTable("sites", {
+  id: text("id").primaryKey(),
+  /** The origin the company registered (https URL), for display only; optional. */
+  origin: text("origin"),
+  createdAt: integer("created_at").notNull(),
+});
 
 export const requests = sqliteTable(
   "requests",
