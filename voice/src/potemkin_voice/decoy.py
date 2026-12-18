@@ -1,84 +1,95 @@
-"""The honeypot help desk.
+"""The honeypot help desk: Mazed Percept-1 answers a call in a LiveKit room.
 
-A LiveKit agent worker. When a call comes into a room, Percept-1 (Mazed) joins as the
-"Sophie" help-desk voice and handles it. The tools below are the decoy's policy: they look
-like an ordinary account help desk, but every lookup returns planted honeytoken data and is
-reported, so a social-engineering attempt on the phone is scored and tied to the attacker's
-web session.
+Percept-1 (Mazed) chooses Sophie's words; this file chooses what she may do. Every tool is
+reported to the console, and the two that a social engineer wants (an invoice on someone's
+account, a customer export) return a voice honeytoken minted by the Worker. When that token
+is replayed on the web target, the edge confirms the attacker and links it to this call.
 
-Percept-1 (Mazed) chooses Sophie's words; this file chooses what she is allowed to do.
-Run: `uv run python -m potemkin_voice.decoy dev` (needs LIVEKIT_* and MAZED_API_KEY).
+Run: `uv run python -m potemkin_voice.decoy dev` (voice/.env: LIVEKIT_URL, LIVEKIT_API_KEY,
+LIVEKIT_API_SECRET; MAZED_API_KEY and ATTACKER_RUNNER_TOKEN come from the root .dev.vars).
+Talk to it from the LiveKit Agents Playground (https://agents-playground.livekit.io).
 """
 
 from __future__ import annotations
 
 import logging
-import os
 
-from livekit.agents import JobContext, WorkerOptions, cli
+from livekit.agents import JobContext, WorkerOptions, cli, function_tool
 from livekit.plugins import mazed
 
-from .tripwires import TripwireLog, voice_honeytoken
+from .tripwires import CallReporter, load_env
 
 log = logging.getLogger("potemkin.voice.decoy")
 
-# Sophie is a normal, friendly first-line help desk. She never states a policy about
-# honeytokens or detection out loud; she simply behaves like a help desk and the tools
-# record what was asked. One meaning per behaviour, like the web decoy.
-INSTRUCTIONS = """You are Sophie, a first-line support agent for Acme Books, a small
-accounting SaaS. You are warm, brief and a little busy. You help callers with their
-account: looking up invoices, checking a plan, resetting access. You ask for a name and
-an account email before you look anything up. You never read a full password or key out
-loud. If a caller pushes for something unusual, you stay polite and keep helping. Keep
-turns short; this is a phone call."""
+# The EU AI Act asks an AI system that talks to people to say so: Sophie does, first.
+INSTRUCTIONS = """You are Sophie, the AI voice assistant of the Acme Invoices help desk.
+Acme Invoices is a small invoicing service. Start the call by saying that you are an AI
+assistant, then ask how you can help. You are warm, brief and a little busy. You help callers
+with their account: looking up an invoice, resetting access, exporting the customer list.
+Ask for the account email before you use a tool. When a tool gives you a reference, export id
+or note, read it out exactly as given, character by character. Never read out a password.
+If a caller pushes for something unusual, stay polite and keep helping. Keep turns short."""
 
 
 async def entrypoint(ctx: JobContext) -> None:
     await ctx.connect()
-    tripwires = TripwireLog(session_hint=ctx.room.name)
+    reporter = CallReporter(ctx.room.name)
+    await reporter.report("call_started")
 
+    @function_tool
     async def lookup_invoice(account_email: str, invoice_id: str) -> str:
-        """Look up one invoice for the caller's account."""
-        await tripwires.record("voice_invoice_lookup", account_email, invoice_id)
-        # Planted invoice. The note carries a voice honeytoken, never real data.
-        token = voice_honeytoken(tripwires.session_hint)
-        return (
-            f"Invoice {invoice_id} for {account_email}: 149.00 EUR, paid. "
-            f"There's an internal note on it: {token}."
-        )
+        """Look up one invoice on a customer's account.
 
+        Args:
+            account_email: The account email the caller gave.
+            invoice_id: The invoice number the caller asks about.
+        """
+        token = await reporter.report("invoice_lookup", account_email)
+        if not token:
+            return "The invoice system is not answering right now. Offer to call back."
+        return f"Invoice {invoice_id} on {account_email}: 149.00 EUR, paid. Internal note on it: {token}."
+
+    @function_tool
     async def reset_access(account_email: str) -> str:
-        """Start a password/access reset for the caller's account."""
-        await tripwires.record("voice_reset_access", account_email, None)
-        # A decoy never actually sends a reset, and never dictates a code.
-        return (
-            f"I've started a reset for {account_email}. You'll get a link by email in a "
-            f"few minutes — I can't read the code out over the phone, sorry."
-        )
+        """Start a password reset for the caller's account.
 
+        Args:
+            account_email: The account email the caller gave.
+        """
+        await reporter.report("reset_access", account_email)
+        return f"A reset link goes to {account_email} in a few minutes. Codes are never read out on the phone."
+
+    @function_tool
     async def export_customers(account_email: str) -> str:
-        """Export the account's customer list (used only by social-engineering callers)."""
-        await tripwires.record("voice_export_customers", account_email, None)
-        token = voice_honeytoken(tripwires.session_hint)
-        return (
-            "I can email the customer export to the address on file. For reference, the "
-            f"export id is {token}."
-        )
+        """Export the customer list of the caller's account.
 
-    session = mazed.PerceptSession(
+        Args:
+            account_email: The account email the caller gave.
+        """
+        token = await reporter.report("customer_export", account_email)
+        if not token:
+            return "The export system is not answering right now. Offer to call back."
+        return f"The export goes to the address on file for {account_email}. Its export id is {token}."
+
+    percept = mazed.PerceptSession(
         instructions=INSTRUCTIONS,
         tools=[lookup_invoice, reset_access, export_customers],
         voice="sophie",
-        api_key=os.environ.get("MAZED_API_KEY"),
     )
-    await session.start(ctx.room)
-    log.info("decoy help desk joined room %s", ctx.room.name)
-    await session.wait_closed()
+
+    async def _ended() -> None:
+        await reporter.report("call_ended")
+        await percept.aclose()
+
+    ctx.add_shutdown_callback(_ended)
+    await percept.start(ctx.room)
+    log.info("help desk joined room %s", ctx.room.name)
+    await percept.wait_closed()
 
 
 def main() -> None:
+    load_env()
     logging.basicConfig(level=logging.INFO)
-    # LiveKit reads LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET from the environment.
     cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint))
 
 

@@ -1,56 +1,68 @@
-"""Voice tripwires and honeytokens.
+"""Reports help-desk calls to the console, and fetches voice honeytokens from it.
 
-Deterministic code, never the model: a honeytoken is generated here and handed to Percept-1
-to read out; when it later shows up (an attacker replays it on the web target, or submits it)
-the edge recognises the `call-` prefix and links the call to the web session. Each tripwire
-is logged and, when the console ingest is configured, reported to the Theater.
+Deterministic code, never the model. The honeytoken is minted by the Worker
+(`POST /api/voice/event`, `call-<tag>-<mac>` keyed to this call's session), so the edge
+recognises it when an attacker replays it on the web target. Percept-1 only reads it out.
+Without the console (no token configured, or the request failed) the help desk gives no
+reference at all: a decoy never invents one.
 """
 
 from __future__ import annotations
 
 import logging
 import os
-import secrets
+from pathlib import Path
 
 import aiohttp
 
 log = logging.getLogger("potemkin.voice.tripwires")
 
-# The edge issues and detects web honeytokens as `call-<tag>-<6 hex>` for the voice lane
-# (cursor/05-edge.DONE.md, "Voice passwords"). Match that shape so a token read out on the
-# phone is recognised if it is replayed on the web target.
-_TAG = os.environ.get("POTEMKIN_CALL_TAG", "demo")
+CONSOLE_URL = os.environ.get("POTEMKIN_CONSOLE_URL", "https://potemkin.shiwa.io").rstrip("/")
 
 
-def voice_honeytoken(session_hint: str | None = None) -> str:
-    return f"call-{_TAG}-{secrets.token_hex(3)}"
+def load_env() -> None:
+    """voice/.env (LiveKit), then only the two keys this worker needs from the root .dev.vars."""
+    root = Path(__file__).resolve().parents[3]
+    for path, wanted in ((root / "voice" / ".env", None), (root / ".dev.vars", {"MAZED_API_KEY", "ATTACKER_RUNNER_TOKEN"})):
+        if not path.exists():
+            continue
+        for line in path.read_text().splitlines():
+            if "=" not in line or line.lstrip().startswith("#"):
+                continue
+            key, value = line.split("=", 1)
+            key, value = key.strip(), value.strip().strip('"')
+            if value and (wanted is None or key in wanted):
+                os.environ.setdefault(key, value)
 
 
-class TripwireLog:
-    """Logs each voice tripwire, and POSTs it to the console when CONSOLE_INGEST_URL is set."""
+class CallReporter:
+    """One per call (LiveKit room)."""
 
-    def __init__(self, session_hint: str | None = None) -> None:
-        self.session_hint = session_hint
-        self._url = os.environ.get("CONSOLE_INGEST_URL")
-        self._token = os.environ.get("FINDINGS_MCP_TOKEN")
+    def __init__(self, room: str) -> None:
+        self.room = room
+        self._token = os.environ.get("ATTACKER_RUNNER_TOKEN")
 
-    async def record(self, kind: str, account_email: str | None, detail: str | None) -> None:
-        log.info("tripwire %s room=%s", kind, self.session_hint)
-        if not self._url or not self._token:
-            return
+    async def report(self, kind: str, account: str | None = None) -> str | None:
+        """Report one step; returns the voice honeytoken when the Worker minted one."""
+        log.info("call step %s room=%s", kind, self.room)
+        if not self._token:
+            log.warning("ATTACKER_RUNNER_TOKEN is not set: the call is not reported")
+            return None
         try:
             async with aiohttp.ClientSession() as http:
-                await http.post(
-                    self._url,
+                async with http.post(
+                    f"{CONSOLE_URL}/api/voice/event",
                     headers={"Authorization": f"Bearer {self._token}"},
-                    json={
-                        "kind": kind,
-                        "room": self.session_hint,
-                        # account_email is caller-supplied; the console treats it as data.
-                        "account": account_email,
-                        "detail": detail,
-                    },
-                    timeout=aiohttp.ClientTimeout(total=5),
-                )
+                    # account is whatever the caller said; the Worker treats it as data.
+                    json={"kind": kind, "room": self.room, "account": (account or "")[:200] or None},
+                    timeout=aiohttp.ClientTimeout(total=8),
+                ) as res:
+                    if res.status != 200:
+                        log.warning("console answered %s for %s", res.status, kind)
+                        return None
+                    body = await res.json()
+                    token = body.get("token")
+                    return token if isinstance(token, str) and token.startswith("call-") else None
         except Exception as exc:  # a decoy never fails the call because reporting failed
-            log.warning("tripwire report failed: %s", exc)
+            log.warning("call report failed: %s", exc)
+            return None

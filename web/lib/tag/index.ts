@@ -68,6 +68,9 @@ export async function listSitesForOwner(ownerUserId: string, limit?: number) {
 export async function siteOwnedBy(siteId: string, ownerUserId: string) {
   return tagStore().siteOwnedBy(siteId, ownerUserId);
 }
+export async function voiceEvent(e: Parameters<TagStore["voiceEvent"]>[0]) {
+  return tagStore().voiceEvent(e);
+}
 export async function runTagSelfTest(site: string) {
   return tagStore().runTagSelfTest(site);
 }

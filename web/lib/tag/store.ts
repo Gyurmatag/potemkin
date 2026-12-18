@@ -192,7 +192,51 @@ export function createTagStore(deps: TagStoreDeps) {
     return confirmed ? { sessionId: confirmed.sessionId, divertUrl: confirmed.divertUrl } : null;
   }
 
-  return { sessionIdOf, registerSite, listSitesForOwner, siteOwnedBy, mintBait, recordIngest, confirmByToken, runTagSelfTest };
+  /**
+   * The voice help-desk decoy (Mazed Percept-1, voice/): one LiveKit room is one session. A request for
+   * someone's invoice or a customer export is a social-engineering attempt: the session becomes suspect
+   * (never confirmed: only a used honeytoken or an exploit payload confirms, D10) and the help desk gets a
+   * voice honeytoken made here by code (`call-<tag>-<mac>`), which the edge recognises when it is replayed.
+   */
+  async function voiceEvent(e: {
+    room: string;
+    kind: VoiceEventKind;
+    account?: string | null;
+  }): Promise<{ sessionId: string; tag: string; token: string | null }> {
+    const row = await upsertSession({ site: VOICE_SITE, visitorId: e.room, ua: "Voice call (LiveKit room, Percept-1 help desk)" });
+    const at = now();
+    await deps.publish({ type: "request", at, sessionId: row.id, method: "CALL", path: VOICE_PATHS[e.kind], status: 200, servedBy: "village", latencyMs: 0 });
+    if (e.kind !== "invoice_lookup" && e.kind !== "customer_export") return { sessionId: row.id, tag: row.tag, token: null };
+
+    const token = await deriveHoneytoken(secret, row.tag, "voice_password");
+    await db
+      .insert(honeytokensTable)
+      .values({ id: newId(), sessionId: row.id, kind: "voice_password", tokenHash: await honeytokenHash(token), issuedAt: at })
+      .onConflictDoNothing({ target: honeytokensTable.tokenHash });
+    const asked = e.kind === "customer_export" ? "a customer export" : "an invoice";
+    await deps.publish({ type: "signal", at, sessionId: row.id, kind: "lure_path", detail: `asked the help desk for ${asked}` });
+    if (row.classification === "normal") {
+      await db.update(sessions).set({ classification: "suspect", lastSeen: at }).where(eq(sessions.id, row.id));
+      await deps.publish({ type: "classified", at, sessionId: row.id, from: "normal", to: "suspect", reason: `asked the help desk for ${asked}` });
+      const [fresh] = await db.select().from(sessions).where(eq(sessions.id, row.id)).limit(1);
+      if (fresh) await deps.publish({ type: "session", at, session: summaryOf(fresh) });
+    }
+    return { sessionId: row.id, tag: row.tag, token };
+  }
+
+  return { sessionIdOf, registerSite, listSitesForOwner, siteOwnedBy, mintBait, recordIngest, confirmByToken, runTagSelfTest, voiceEvent };
 }
 
 export type TagStore = ReturnType<typeof createTagStore>;
+
+export const VOICE_EVENT_KINDS = ["call_started", "invoice_lookup", "reset_access", "customer_export", "call_ended"] as const;
+export type VoiceEventKind = (typeof VOICE_EVENT_KINDS)[number];
+/** Voice calls share one site id, so they group together in the Theater. */
+export const VOICE_SITE = "voice-help-desk";
+const VOICE_PATHS: Record<VoiceEventKind, string> = {
+  call_started: "/call (help desk answered)",
+  invoice_lookup: "/call/invoice-lookup",
+  reset_access: "/call/reset-access",
+  customer_export: "/call/customer-export",
+  call_ended: "/call (hung up)",
+};

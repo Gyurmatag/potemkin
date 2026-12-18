@@ -1,7 +1,7 @@
 [project]
 name = "potemkin-voice"
 version = "0.1.0"
-description = "Add your description here"
+description = "Potemkin voice decoy: a Mazed Percept-1 help desk in a LiveKit room"
 authors = [
     { name = "Gyorgy Varga", email = "gyorgy.varga@shiwaforce.com" }
 ]
