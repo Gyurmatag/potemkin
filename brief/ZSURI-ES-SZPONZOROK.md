@@ -4,7 +4,7 @@ Díjak, amikre reálisan lő: 1. hely (1500 €) és crypto (500 €). A Mazed d
 
 | Ki | Mit akar látni | Mit mutass |
 |---|---|---|
-| SpaceXSI | A legjobb AI agent, a Grok a motor | A Grok a védekező agent: a "village keeper" élőben írja az álcéget ("generated now" jelvények). A Grok Build építette az egészet párhuzamos agentekkel (repó történet). "We red-teamed ourselves with Grok Build", soha nem "Grok steals crypto". |
+| SpaceXSI | A legjobb AI agent, a Grok a motor | A Grok a védekező agent: a "village keeper" élőben írja az álcéget ("generated now" jelvények). A Grok Build párhuzamos worktree-branchekben építette a délutáni részt: `d368d47`-nél a 47 commitból 31 viseli a trailerét (öntesztelő támadó, keeper agent, SOC konzol, dokumentáció); ellenőrzés: `git log --grep='Co-Authored-By: Grok Build'`. "We red-teamed ourselves with a Grok 4.7 agent that Grok Build wrote", soha nem "Grok steals crypto". |
 | Daytona (szponzor) | Valódi, értelmes sandbox használat | Támadónként egy hálózatilag zárt sandbox, gyors indulás, automatikus törlés. A konzol mutatja a sandbox id-t és az életciklust. |
 | Muhlis (Mazed) | Live agent igazi használatban | Csak ha megvan a Mazed hozzáférés: az AI help desk csali, ami a hívás elején AI-ként mutatkozik be. Grok Voice-os helyettesítővel nem kérjük a Mazed díjat. |
 | Team1, Crypto Club (crypto díj) | Avalanche technológia érdemben (értékajánlat, technikai mélység, Avalanche használat) | Csali wallet, `ThreatLedger` két riportoló céggel, és a `BountyVault`, ami a listát olvassa: egy megjelölt cím `claim`-je élőben revertel. Ez mutatja, hogy szerződések használják a listát, nem csak dashboardok. Stretch: x402 tarpit USDC-vel. |

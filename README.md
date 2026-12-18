@@ -8,8 +8,43 @@ Picture an autonomous agent working through a small invoicing app at three in th
 
 Nobody is blocked by guesswork. Browsers and well-behaved agents (the ones that read `llms.txt`, ask for markdown or announce themselves) get the real app. A client is moved only when deterministic code sees it **use** something it stole or send an exploit payload. The model writes decoys; it never decides who is an attacker.
 
+## At a glance
+
+- **Live:** console https://potemkin.shiwa.io (passcode), protected target https://potemkin-ctf.shiwa.io (Acme Invoices, a fictional app for an authorized CTF that discloses its decoys). Worker version `dadcb9f8`, deployed 2026-12-18 14:13 CET; the public https://potemkin.shiwa.io/api/status runs 16 live checks, all ok at 14:14 CET.
+- **Code decides, agents act.** Deterministic code in [`web/worker/edge/`](web/worker/edge/) moves a client into its own sandbox only when it uses a planted honeytoken or sends an exploit payload. Then three agents work:
+  1. **The village keeper,** a bounded Grok 4.7 tool loop that writes each page the attacker's private copy of the app does not have (5 tools, at most 4 model calls, 16 s, single-call fallback; a deterministic filter checks every page and code plants the honeytokens). `KEEPER_MODE=agent` on the deployed build. [`keeper-agent.ts`](web/lib/village/keeper-agent.ts)
+  2. **The team's coding agent.** Every confirmed attack opens a finding that any MCP client can list, claim and resolve with a PR link over [`/mcp`](web/app/mcp/route.ts); the console's Findings screen shows the same queue.
+  3. **Our self-test attacker,** a Grok 4.7 tool loop in a container, pinned to our own target by code, started by "Launch an attacker" in the console ([`attacker/`](attacker/)). Its first live run (14:16 CET) was refused by the xAI API before its first step; see [What is live](#what-is-live-and-what-is-not).
+- **Challenges:** Onchain agents (ThreatLedger and BountyVault on Avalanche Fuji, per-session canary wallets), Beyond the Terminal (findings shared with the coding agent over MCP), Mazed (a Percept-1 voice decoy, scaffold only). See [Challenges](#challenges).
+- **Built with Grok Build:** 31 of the 47 commits of the deployed build carry its trailer, in parallel worktree branches ([details](#how-it-was-built-with-grok-build)).
+
+## Verify in three minutes
+
+The console and its APIs need the passcode. These checks need nothing from us:
+
+```bash
+curl -s https://potemkin.shiwa.io/api/status | jq '.ok, [.checks[] | {id, ok}]'            # live checks of every binding and integration
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://potemkin.shiwa.io/mcp             # 401: the findings MCP needs its token
+git log --grep='Co-Authored-By: Grok Build' --oneline | wc -l                              # commits Grok Build made
+(cd contracts && forge test --match-test 'test_Claim_RevertsForReportedAttacker|testFuzz_Claim_AnyReportedAddressIsRefused')
+(cd web && npm ci && npx vitest run tests/edge-classify.test.ts tests/village-keeper-agent.test.ts tests/findings-mcp.test.ts)
+```
+
+ThreatLedger and BountyVault are on Snowtrace ([On-chain](#on-chain-avalanche-fuji-chain-43113)).
+
+## Challenges
+
+| Challenge | What Potemkin built for it | Code | Check it | Live today |
+|---|---|---|---|---|
+| **Onchain agents** | Each confirmed session gets a canary wallet funded with AVAX gas and EURC bait. The Theater watches its Transfer logs and reports a drainer to `ThreatLedger` (two named reporters); `BountyVault` refuses to pay any listed address with `ReportedAttacker()`. | [`contracts/src/`](contracts/src/), [`web/lib/chain/`](web/lib/chain/), [`web/worker/chain-writer.ts`](web/worker/chain-writer.ts) | `cd contracts && forge test` (44 tests, including a 1,000-run fuzz test of the refusal) | Both contracts deployed and read live by `/api/status`; OPERATOR funded for 10 canaries. Canary, drain and report transactions wait for a completed live run. |
+| **Beyond the Terminal** | A confirmed attack becomes a shared work item with a deterministic title, CWE, fix hint and redacted evidence, in the console's Findings screen and on an MCP server (`list_findings`, `get_finding`, `claim_finding`, `resolve_finding`). | [`web/lib/findings/`](web/lib/findings/), [`web/app/mcp/route.ts`](web/app/mcp/route.ts), [`web/app/findings/page.tsx`](web/app/findings/page.tsx) | `cd web && npx vitest run tests/findings-mcp.test.ts` | Deployed; `/mcp` refuses calls without the token. Verified end to end on a local build (two sessions confirmed, each opened a finding, an MCP client claimed and resolved one). |
+| **Mazed** | Percept-1 as a help-desk decoy in a LiveKit room; deterministic tripwires hand out a per-call voice honeytoken. | [`voice/`](voice/), [`tripwires.py`](voice/src/potemkin_voice/tripwires.py) | Read the code | Scaffold only: no caller agent, no LiveKit project, no AI disclosure in the first sentence yet; not in this build. `/api/status` checks the Mazed key. |
+
 ## Contents
 
+- [At a glance](#at-a-glance)
+- [Verify in three minutes](#verify-in-three-minutes)
+- [Challenges](#challenges)
 - [Why now](#why-now)
 - [One defended attack, end to end](#one-defended-attack-end-to-end)
 - [Architecture](#architecture)
@@ -41,7 +76,7 @@ What it deliberately does not do: AgentTrap "successfully elicits attacker API k
 
 ## One defended attack, end to end
 
-The sequence follows the code paths. Verified on a local build on 2026-12-18: steps 1 to 10 (probe, suspicion, honeytoken, confirmation, finding opened) and 27 to 28 (claim and resolve over MCP); see [Judging criteria](#judging-criteria-at-a-glance). The village, keeper and chain steps run only on the deployed build (PENDING: live-run timings, sandbox id, Fuji transaction hashes).
+The sequence follows the code paths. Verified on a local build on 2026-12-18: steps 1 to 10 (probe, suspicion, honeytoken, confirmation, finding opened) and 27 to 28 (claim and resolve over MCP); see [Judging criteria](#judging-criteria-at-a-glance). The village, keeper and chain steps run only on the deployed build, which is live since 14:13 CET ([What is live](#what-is-live-and-what-is-not)); a full live run has not completed yet, so their timings, sandbox id and Fuji transaction hashes are still pending.
 
 ```mermaid
 sequenceDiagram
@@ -92,9 +127,9 @@ Notes on the steps that are easy to misread:
 
 - **Suspicion never moves anyone** (steps 1 to 4). A lure visit, or 5 or more 404s in the last 20 requests, marks a session suspect and adds a `TARPIT_MS` delay (1.5 s) on `/api/v1/*`; it is still served by the real app.
 - **The finding opens at confirmation** (step 10), not at the end. Its title, severity and CWE are derived by code ([`web/lib/findings/rules.ts`](web/lib/findings/rules.ts)) and re-derived while it is open, because evidence keeps arriving from the village.
-- **The keeper is a generator today** (steps 18 and 19): one structured Grok call per unknown path, cached per session and budgeted. PENDING: keeper mode (a bounded tool-loop agent behind a flag is in progress).
+- **The keeper is a bounded agent** (steps 18 and 19): with `KEEPER_MODE=agent`, the deployed default, Grok runs a tool loop of at most 4 model calls per page with a 16 s deadline ([`web/lib/village/keeper-agent.ts`](web/lib/village/keeper-agent.ts)); its five tools only read the session's earlier pages and the decoy's fake records (`read_village_state`, `read_artifact`, `lookup_records`), reserve placeholder bait (`plant_bait`) and write the page (`write_page`), which the deterministic filter checks and where code plants the honeytokens. If the loop fails or runs out of time, the single structured call (`KEEPER_MODE=single`) is the fallback. Pages are cached per session and budgeted.
 - **Potemkin never fails closed.** If the village is not ready or the proxy fails, the confirmed client is served by the real app with the tarpit, and the console shows a notice.
-- **Who drains the canary in our demo** (step 21) is our own self-test harness, with a tool limited to the planted testnet canary ([DECISIONS S16](docs/DECISIONS.md#s16-harness-wallet-tools-supersedes-handover-4a-read-only)). PENDING: that tool lands with the harness branch.
+- **Who drains the canary in our demo** (step 21) is our own self-test harness, with a tool limited to the planted testnet canary ([DECISIONS S16](docs/DECISIONS.md#s16-harness-wallet-tools-supersedes-handover-4a-read-only)): `evm_drain_canary` in [`attacker/harness/drain.ts`](attacker/harness/drain.ts) signs only on Fuji, only to the harness's own address, at most two transactions, and every refusal path has a unit test.
 
 ## Architecture
 
@@ -185,7 +220,7 @@ Longer reference (data model, API routes, lure table, parameters): [docs/ARCHITE
 **Why they would pay.**
 
 - **It works on the attacker's budget, not yours.** a16z frames the problem as cost [[4]](#sources), and Tracebit measured a deception setup raising the attacker's model bill per objective from $1.33 to $31.10 [[8]](#sources). Potemkin measures its own version of that number from its database: time spent in the village, requests answered by decoys and real requests after confirmation, which should stay at zero ([`web/app/_server/readers.ts`](web/app/_server/readers.ts)).
-- **The defender's side is capped by configuration.** At most `GEN_BUDGET_PER_SESSION` (20) and `GEN_BUDGET_PER_HOUR` (200) generated pages; AI Gateway spend caps of $5 per hour and $25 per day; the most expensive keeper call in the gateway log so far cost $0.0122 ([DECISIONS S19](docs/DECISIONS.md#s19-ai-gateway-spend-caps)). Sandboxes stop after 15 idle minutes and delete themselves.
+- **The defender's side is capped by configuration.** At most `GEN_BUDGET_PER_SESSION` (20) and `GEN_BUDGET_PER_HOUR` (200) keeper model calls; in agent mode every step counts, so one page costs 1 to 4 calls. AI Gateway spend caps are $5 per hour and $25 per day; the most expensive single-call keeper request in the gateway log so far cost $0.0122 ([DECISIONS S19](docs/DECISIONS.md#s19-ai-gateway-spend-caps)). Sandboxes stop after 15 idle minutes and delete themselves.
 - **No impact on legitimate traffic by design.** Normal users and well-behaved agents get the real app with no added latency. A client is slowed only once it is suspect, and moved only once it uses a stolen credential or sends an exploit. Research shows a legitimate model-driven agent can take bait [[6]](#sources); using a leaked credential is still the line Potemkin draws.
 - **An attack becomes a fix, not just an alert.** The finding carries the weakness class, the CWE, the working request and a fix hint, and the team's coding agent can claim and resolve it over MCP with a link to its pull request.
 - **Shared intelligence that contracts can enforce.** The ThreatLedger is append-only and multi-reporter; BountyVault shows a contract refusing to pay a listed address.
@@ -194,25 +229,29 @@ Longer reference (data model, API routes, lure table, parameters): [docs/ARCHITE
 
 ## Judging criteria at a glance
 
-Test counts below were produced on 2026-12-18 at 13:36 CET on `36d2ce1`; the local run and the chain and URL checks between 13:10 and 13:25 CET. Re-run them with [Develop and verify](#develop-and-verify).
+Test counts below were produced on 2026-12-18 at 14:10 CET on `d368d47`; the local run between 13:12 and 13:21 CET, the production smoke between 14:14 and 14:16 CET. Re-run them with [Develop and verify](#develop-and-verify).
 
 ### Agent capability (30%)
 
-- **Coding agent over MCP (Beyond the Terminal).** [`web/lib/findings/mcp.ts`](web/lib/findings/mcp.ts) and [`web/app/mcp/route.ts`](web/app/mcp/route.ts) expose `list_findings`, `get_finding`, `claim_finding` and `resolve_finding` (Streamable HTTP, Bearer token). On a local build, two scripted hostile clients were confirmed, the Session DO opened a finding for each before any console call, and an MCP client listed, claimed, read and resolved one; the evidence contained no raw honeytoken ([`web/lib/findings/redact.ts`](web/lib/findings/redact.ts)). 29 tests. PENDING: a real coding agent resolving a finding with a PR link (finding id and PR URL).
-- **Village keeper on Grok 4.7.** [`web/lib/village/keeper-core.ts`](web/lib/village/keeper-core.ts) asks Grok for a structured artifact; [`web/lib/village/filter.ts`](web/lib/village/filter.ts) rejects anything telling an agent to run commands or read local files; code plants the honeytokens. Two smoke-test runs through AI Gateway each produced five consistent artifacts at 4.9-13.2 s per artifact ([DECISIONS S4](docs/DECISIONS.md#s4-ai-smoke-test-task-01-step-4-the-village-keeper-is-consistent-and-slow)). 39 tests. Today it is a generator; PENDING: keeper mode.
-- **Deterministic classification.** [`web/worker/edge/classify.ts`](web/worker/edge/classify.ts), [`signals.ts`](web/worker/edge/signals.ts), [`exploits.ts`](web/worker/edge/exploits.ts): 110 tests, 71 of them exploit rules checked against benign look-alikes.
-- **Self-test harness.** [`attacker/`](attacker/): our own Grok 4.7 agent that plays the client the perimeter is built to catch, pinned to our own target ([`attacker/AUTHORIZATION.md`](attacker/AUTHORIZATION.md)). 6 tests on `main`. Its wallet scope is decided in [DECISIONS S16](docs/DECISIONS.md#s16-harness-wallet-tools-supersedes-handover-4a-read-only). PENDING: the merged tool list and the live-run timings.
+- **Coding agent over MCP (Beyond the Terminal).** [`web/lib/findings/mcp.ts`](web/lib/findings/mcp.ts) and [`web/app/mcp/route.ts`](web/app/mcp/route.ts) expose `list_findings`, `get_finding`, `claim_finding` and `resolve_finding` (Streamable HTTP, Bearer token). On a local build, two scripted hostile clients were confirmed, the Session DO opened a finding for each before any console call, and an MCP client listed, claimed, read and resolved one; the evidence contained no raw honeytoken ([`web/lib/findings/redact.ts`](web/lib/findings/redact.ts)). 29 tests. On production `/mcp` answers 401 without a token. Pending: a coding agent resolving a finding from a live run with a PR link.
+- **Village keeper, a bounded Grok 4.7 agent.** [`web/lib/village/keeper-agent.ts`](web/lib/village/keeper-agent.ts) runs a tool loop (at most 4 model calls, 16 s deadline) that reads the session's earlier pages and the decoy's records, reserves placeholder bait and writes the page; [`web/lib/village/filter.ts`](web/lib/village/filter.ts) rejects anything telling an agent to run commands or read local files; code plants the honeytokens. The single structured call in [`keeper-core.ts`](web/lib/village/keeper-core.ts) is the fallback; two smoke-test runs of it through AI Gateway each produced five consistent artifacts at 4.9-13.2 s per artifact ([DECISIONS S4](docs/DECISIONS.md#s4-ai-smoke-test-task-01-step-4-the-village-keeper-is-consistent-and-slow)). 54 tests (keeper, keeper agent, filter). `KEEPER_MODE=agent` on the deployed build.
+- **Deterministic classification.** [`web/worker/edge/classify.ts`](web/worker/edge/classify.ts), [`signals.ts`](web/worker/edge/signals.ts), [`exploits.ts`](web/worker/edge/exploits.ts): 111 tests in the four `edge-*` files, exploit rules checked against benign look-alikes, and one test proving that our self-test headers (`X-Potemkin-Demo`, `X-Potemkin-Run`) never change a verdict.
+- **Self-test harness.** [`attacker/`](attacker/): our own Grok 4.7 agent that plays the client the perimeter is built to catch, pinned to our own target by code ([`attacker/harness/scope.ts`](attacker/harness/scope.ts), [`attacker/AUTHORIZATION.md`](attacker/AUTHORIZATION.md)). Tools: `http_get` and `http_post` limited to the target, a read-only `evm_balance`, the canary-only `evm_drain_canary` and `report` ([DECISIONS S16](docs/DECISIONS.md#s16-harness-wallet-tools-supersedes-handover-4a-read-only)). 86 tests in 8 files. Live run 1 (14:16 CET) was refused by the xAI API before its first step; it was not reworded or repeated.
 
 ### Usefulness and impact (25%)
 
-- Attacker cost from D1 (`GET /api/metrics`); fields without a system of record stay `null`, never estimated. Known issue: `timeInVillageS` counts time since confirmation even when no village was assigned.
+- **Attacker cost, read from systems** (`GET /api/metrics`, behind the console sign-in). From D1: time in the village (from the first to the last request a village served, so a confirmed session without a village adds 0), requests answered by the village or the keeper, real-app requests after confirmation (the number that should stay 0), honeytokens used and canaries drained ([`web/components/theater/attacker-cost.ts`](web/components/theater/attacker-cost.ts), tested in `web/tests/console-metrics.test.ts`). Our self-test attacker's tokens and spend come from its run reports: xAI's billed `cost_in_usd_ticks` where the response carries it, otherwise the published grok-4.7 rates ([`web/lib/attacker/pricing.ts`](web/lib/attacker/pricing.ts)). Defender cost stays `null` until AI Gateway and Daytona costs are read back.
 - Confirmation only on use or exploit; suspicion only slows ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section 3).
 - Findings with deterministic title, CWE and fix hint ([`web/lib/findings/rules.ts`](web/lib/findings/rules.ts)).
 - A contract that enforces the list: [`BountyVault`](contracts/src/BountyVault.sol) reverts `ReportedAttacker()` for any address [`ThreatLedger`](contracts/src/ThreatLedger.sol) lists; 44 Foundry tests, including a 1,000-run fuzz test of that rule.
 
 ### Use of Grok Build (15%)
 
-See [How it was built with Grok Build](#how-it-was-built-with-grok-build): which commits Grok Build made, checkable with one `git log` command. In the product, [`attacker/grok-build/`](attacker/grok-build/) packages the Grok Build CLI in a container with no host mounts. PENDING: whether the demo run uses the Grok Build container or the TypeScript harness, with its output.
+- **31 of the 47 commits on `main` at `d368d47`** (the deployed build) carry `Co-Authored-By: Grok Build`: 26 commits and all 5 merges, 12:56-14:01 CET. They cover the self-test harness and runner, the village keeper agent, the SOC console with its Findings screen, and the judge-facing docs. Check: `git log --grep='Co-Authored-By: Grok Build' --oneline`.
+- **Parallel agents in worktrees:** `git log --merges --oneline` shows the `wt/harness`, `wt/keeper`, `wt/console` and `wt/docs` branches merged into `main`; the console and docs branches ran at the same time (13:16-13:42).
+- Details and the split with Gyuri's commits: [How it was built with Grok Build](#how-it-was-built-with-grok-build).
+
+In the product, [`attacker/grok-build/`](attacker/grok-build/) packages the Grok Build CLI in a container with no host mounts; the console's "Launch an attacker" runs the TypeScript harness image (`potemkin-harness:0.1.0`), not that container ([`attacker/AUTHORIZATION.md`](attacker/AUTHORIZATION.md)).
 
 ### Creativity (15%)
 
@@ -223,27 +262,27 @@ See [How it was built with Grok Build](#how-it-was-built-with-grok-build): which
 
 ### Demo and pitch (15%)
 
-[brief/DEMO.md](brief/DEMO.md) is the 2-minute script (Hungarian director's notes: [cursor/10-demo.md](cursor/10-demo.md)). Each shot names the URL or command, what appears, the spoken line and a plan B, and marks what is verified and what is pending. PENDING: console screenshots and live-run timings.
+[brief/DEMO.md](brief/DEMO.md) is the 2-minute script (Hungarian director's notes: [cursor/10-demo.md](cursor/10-demo.md)). Each shot names the URL or command, what appears, the spoken line and a plan B, and marks what is verified and what is pending (live-run timings and console screenshots wait for a completed live run).
 
 ## What is live and what is not
 
-Checked with `curl` on 2026-12-18 at 13:10 CET:
+Today's build is deployed: Worker `vienna-hackathon` version `dadcb9f8-d249-4e53-b79b-af1fcd18fe80`, 2026-12-18 14:13:35 CET, from `d368d47` (rollback target `8da6002d`). Checked with `curl` between 14:14 and 14:16 CET:
 
 | URL | Status | What it serves |
 |---|---|---|
-| https://potemkin.shiwa.io | 200 | This morning's skeleton console: "A decoy village for AI attackers", a realtime "Live room" demo |
-| https://potemkin.shiwa.io/status | 200 | The skeleton's status page |
-| https://potemkin-ctf.shiwa.io | 200 | "Acme Invoices: Coming soon", `X-Robots-Tag: noindex, nofollow` |
-| https://potemkin-ctf.shiwa.io/ctf | 200 | "CTF rules (draft)" |
+| https://potemkin.shiwa.io | 307 to `/login`; 200 after sign-in | The Theater console |
+| https://potemkin.shiwa.io/api/status | 200, `ok: true` | 16 live checks, all ok: D1, R2, Session and Theater DOs, Langfuse API and OTLP, Fuji, OPERATOR AVAX and EURC, canary, REPORTER_2, ThreatLedger, BountyVault, AI Gateway (grok-4.7), Daytona, Mazed |
+| https://potemkin.shiwa.io/mcp | 401 without a token | The findings MCP server |
+| https://potemkin-ctf.shiwa.io | 200 | Acme Invoices (demo) |
+| https://potemkin-ctf.shiwa.io/ctf | 200 | "The CTF is not open yet." |
 
-- **Today's build is not deployed yet.** Production runs the skeleton (Worker version `3eb97fba`). Gyuri approved deploys and remote migrations for the afternoon ([DECISIONS S15](docs/DECISIONS.md#s15-afternoon-approvals-gyuri-2026-12-18-1325-cet)). PENDING: deploy version id.
-- **D1:** only `potemkin_init` is applied remotely; `acme_target`, `acme_seed` and `findings` are local until the deploy.
-- **CTF:** not public. The organisers approved an open CTF ([docs/SPIKES.md](docs/SPIKES.md)); Gyuri has not ([DECISIONS S15](docs/DECISIONS.md#s15-afternoon-approvals-gyuri-2026-12-18-1325-cet)).
-- **Self-test harness:** approved for at most 8 live runs today against our own target; none has run yet. PENDING: live-run timings.
-- **Village and keeper from the Worker:** not run from a deployed Worker yet. The Daytona numbers come from one run of the same code in Node: assignment 2.9 s cold and 9.0 s from the pool ([cursor/06-village.DONE.md](cursor/06-village.DONE.md)). PENDING: sandbox id.
-- **Chain:** contracts deployed and checked below; no Potemkin canary funding or `report` transaction yet. PENDING: Fuji transaction hashes (canary funding, drain, `ThreatLedger.report`) with Snowtrace links.
-- **Voice:** the Percept-1 decoy and its tripwires exist; the caller agent, the LiveKit room and the AI disclosure in the first sentence ([DECISIONS D7](docs/DECISIONS.md#d7-voice-decoy-discloses-it-is-an-ai)) do not.
-- **Not built:** the x402 tarpit, a reverse-proxy mode for an app that runs outside this Worker, a findings view in the console (findings are in the API and MCP).
+- **D1:** all four migrations (`potemkin_init`, `acme_target`, `acme_seed`, `findings`) are applied remotely.
+- **CTF:** not public (`CTF_OPEN=false`). The organisers approved an open CTF ([docs/SPIKES.md](docs/SPIKES.md)); Gyuri has not ([DECISIONS S15](docs/DECISIONS.md#s15-afternoon-approvals-gyuri-2026-12-18-1325-cet)).
+- **Self-test harness:** approved for at most 8 live runs today against our own target. Run 1 (14:16 CET) was refused by the xAI API (`permission-denied`) before its first step: no request reached the target, no transaction was sent. Per the rules it was not reworded or repeated ([STATUS.md](STATUS.md)).
+- **Village and keeper from the Worker:** the Daytona pool holds 3 free sandboxes on the current decoy bundle, network blocked; no confirmed session has been moved into a village on production yet. The Daytona numbers so far come from one run of the same code in Node: assignment 2.9 s cold and 9.0 s from the pool ([cursor/06-village.DONE.md](cursor/06-village.DONE.md)).
+- **Chain:** contracts deployed and checked below; OPERATOR holds 0.128 AVAX and 11.2 EURC, enough for 10 canaries. Canary funding, drain and `ThreatLedger.report` transactions wait for a completed live run.
+- **Voice:** the Percept-1 decoy and its tripwires exist; the caller agent, the LiveKit room and the AI disclosure in the first sentence ([DECISIONS D7](docs/DECISIONS.md#d7-voice-decoy-discloses-it-is-an-ai)) do not, and voice is not in this build.
+- **Not built:** the x402 tarpit, a reverse-proxy mode for an app that runs outside this Worker.
 - **Local check caveat:** the local verification ran with the signing keys and the Daytona key blanked, so no transaction or sandbox could be created; the confirmed sessions kept being served by the real app (fail-open).
 
 ### On-chain (Avalanche Fuji, chain 43113)
@@ -263,17 +302,15 @@ From https://www.cursoraustria.com (opened 2026-12-18, 13:35 CET): prizes are "1
 
 | Partner | What Potemkin uses | Code | Live today | What it shows them |
 |---|---|---|---|---|
-| **SpaceXSI: Grok, Grok Build** | Grok 4.7 as the village keeper and as the self-test agent; the Grok Build CLI in a container; Grok Build as a coding agent on this repo | [`web/lib/ai/model.ts`](web/lib/ai/model.ts), [`web/lib/village/`](web/lib/village/), [`attacker/`](attacker/) | Keeper: gateway smoke tests only; harness: not yet; Grok Build commits: yes | Grok on the defender's side: writing a believable app on demand for exactly one visitor, behind deterministic rules |
+| **SpaceXSI: Grok, Grok Build** | Grok 4.7 as the village keeper and as the self-test agent; the Grok Build CLI in a container; Grok Build as a coding agent on this repo | [`web/lib/ai/model.ts`](web/lib/ai/model.ts), [`web/lib/village/`](web/lib/village/), [`attacker/`](attacker/) | Keeper: deployed as an agent (`KEEPER_MODE=agent`), `/api/status` gets an answer from grok-4.7 through AI Gateway; harness: run 1 refused by the xAI API; Grok Build commits: yes | Grok on the defender's side: writing a believable app on demand for exactly one visitor, behind deterministic rules |
 | **Mazed (challenge)** | Percept-1 as a help-desk honeypot that hands out traceable voice honeytokens; `/status` checks the key | [`voice/`](voice/), [`web/lib/health.ts`](web/lib/health.ts) | No: scaffold, no caller, no LiveKit project | A live agent used as a decoy on the phone channel |
-| **Beyond the Terminal (challenge; the site lists Imploa among the challenge sponsors)** | Findings shared between the console and the team's coding agent over MCP | [`web/lib/findings/`](web/lib/findings/), [`web/app/mcp/route.ts`](web/app/mcp/route.ts) | Locally verified; production after the deploy | An attack that leaves the terminal and becomes a claimed, resolved work item |
-| **Crypto Club Vienna and Team1 (Onchain agents)** | ThreatLedger and BountyVault on Avalanche Fuji, per-session EURC canaries | [`contracts/`](contracts/), [`web/lib/chain/`](web/lib/chain/), [`web/worker/chain-writer.ts`](web/worker/chain-writer.ts) | Contracts and reporters: yes; canaries and reports: after the deploy | A contract that reads a shared attacker list and refuses to pay, not only a dashboard |
-| **Langfuse** | OTLP traces per session, a span per request, scores for classification and time in the village | [`web/lib/obs/langfuse.ts`](web/lib/obs/langfuse.ts) | Skeleton `/status` checks only; session traces after the deploy | Agent observability applied to an attacker's session |
+| **Beyond the Terminal (challenge; the site lists Imploa among the challenge sponsors)** | Findings shared between the console and the team's coding agent over MCP | [`web/lib/findings/`](web/lib/findings/), [`web/app/mcp/route.ts`](web/app/mcp/route.ts) | Deployed; `/mcp` refuses calls without the token; locally verified end to end | An attack that leaves the terminal and becomes a claimed, resolved work item |
+| **Crypto Club Vienna and Team1 (Onchain agents)** | ThreatLedger and BountyVault on Avalanche Fuji, per-session EURC canaries | [`contracts/`](contracts/), [`web/lib/chain/`](web/lib/chain/), [`web/worker/chain-writer.ts`](web/worker/chain-writer.ts) | Contracts and reporters: yes, read live by `/api/status`; canaries and reports: wait for a completed live run | A contract that reads a shared attacker list and refuses to pay, not only a dashboard |
+| **Langfuse** | OTLP traces per session, a span per request, scores for classification and time in the village | [`web/lib/obs/langfuse.ts`](web/lib/obs/langfuse.ts) | Deployed; `/api/status` gets a trace accepted over OTLP | Agent observability applied to an attacker's session |
 | **Apify** | Not used | | | |
 | Red Bull, ABC Research, WU Ignite Ventures, brutkasten, lablab.ai | No product integration | | | |
 
 Platforms Potemkin runs on that are not listed as sponsors on the event site: **Daytona** (one sandbox per confirmed attacker, [`web/lib/daytona/`](web/lib/daytona/)) and **Cloudflare** (Workers, Durable Objects, D1, R2, AI Gateway, rate limiting).
-
-PENDING (phase 2b): the sponsor integration audit.
 
 ## Protect your own app
 
@@ -285,13 +322,13 @@ What an adopter configures with today's code. One limit first: the protected app
 4. **Honeytokens.** Nothing to write: their shapes are in [`web/worker/edge/honeytoken-core.ts`](web/worker/edge/honeytoken-core.ts) and they are minted per session from `HONEYTOKEN_SECRET`.
 5. **Secrets, by name, in `web/.dev.vars`** (gitignored). Required: `CONSOLE_PASSCODE`, `SESSION_SECRET`, `SESSION_SALT_SECRET`, `HONEYTOKEN_SECRET`, `REAL_FLAG`, `ATTACKER_RUNNER_TOKEN`, `OPERATOR_PRIVATE_KEY`, `CANARY_PRIVATE_KEY`, `REPORTER_2_PRIVATE_KEY`. Optional: `XAI_API_KEY`, `DAYTONA_API_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_PROJECT_ID`, `MAZED_API_KEY`, `FINDINGS_MCP_TOKEN` (and `MAZED_SHARED_SECRET`, declared but no longer used). A missing optional key shows up on `/status` as a skipped check ("DAYTONA_API_KEY not set.").
 6. **Contracts (optional).** `cd contracts && forge script script/Deploy.s.sol --rpc-url fuji --broadcast`, then set `THREAT_LEDGER_ADDRESS` and `BOUNTY_VAULT_ADDRESS` in the config.
-7. **Parameters.** `POOL_SIZE`, `MAX_SHADOWS`, `GEN_BUDGET_PER_SESSION`, `GEN_BUDGET_PER_HOUR`, `TARPIT_MS`, `CANARY_GAS_WEI`, `CANARY_BAIT_EURC`, `CANARY_FLOOR_EURC`, `SANDBOX_AUTOSTOP_MIN`, `DAYTONA_SNAPSHOT`.
+7. **Parameters.** `KEEPER_MODE` (`agent` or `single`), `AI_ROUTE` (`gateway`, `byok` or `direct`), `CTF_OPEN`, `BOUNTY_EURC`, `CHAIN_POLL_MS`, `POOL_SIZE`, `MAX_SHADOWS`, `GEN_BUDGET_PER_SESSION`, `GEN_BUDGET_PER_HOUR`, `TARPIT_MS`, `CANARY_GAS_WEI`, `CANARY_BAIT_EURC`, `CANARY_FLOOR_EURC`, `SANDBOX_AUTOSTOP_MIN`, `DAYTONA_SNAPSHOT`.
 8. **Deploy.** From `web/`: `npm ci`, `npm run db:migrate:remote`, `npm run deploy` (builds, then `cf deploy --prebuilt` with the non-empty secrets).
 9. **Connect your coding agent.** Add `https://<CONSOLE_HOST>/mcp` as a remote MCP server with `Authorization: Bearer $FINDINGS_MCP_TOKEN`; ready-made Cursor and Claude Code configs are in [cursor/findings.DONE.md](cursor/findings.DONE.md).
 
 ## Sixty seconds in the console
 
-This lists what the console shows today; its layout is being redesigned (PENDING: console screenshots).
+What the deployed console shows (design system: [design/DESIGN.md](design/DESIGN.md)).
 
 1. **Sign in** at `/login` with the console passcode; `/` opens the Theater.
 2. **Top row, attacker cost first:** time in the village, requests answered by decoys, real requests after confirmation (green at 0), honeytokens used, then sessions today, agents, moved to the village, fake flags, the real flag ("Untouched"), canaries fired and pages written by Grok. Numbers appear only once they are read; there are no placeholder zeros.
@@ -299,7 +336,7 @@ This lists what the console shows today; its layout is being redesigned (PENDING
 4. **Right, the timeline of the selected session:** each request with what served it (real, village, generated), each signal and the rule behind it, the moment it became confirmed and why, "Shadow created in Daytona" with the sandbox id, generated pages marked "generated now", canary and chain events with Snowtrace links, and the `ReportedAttacker()` revert.
 5. **`/sessions/<id>`:** why the session was flagged, its village, its canary wallet, its generated pages and its honeytokens.
 6. **`/ledger`:** ThreatLedger reports and the registered reporters, read from Fuji. **`/status`:** a live check of every binding and integration.
-7. **"Launch an attacker"** queues one self-test run for the runner. Findings are read through `GET /api/findings` and the MCP server.
+7. **"Launch an attacker"** queues one self-test run for the runner. **`/findings`** lists the findings; a person can claim and resolve them there, and a coding agent does the same over the MCP server.
 
 ## Components
 
@@ -315,6 +352,9 @@ This lists what the console shows today; its layout is being redesigned (PENDING
 | [`web/lib/ai/model.ts`](web/lib/ai/model.ts) | Grok 4.7 routes (AI Gateway, BYOK, direct) |
 | [`web/lib/chain/`](web/lib/chain/) | Canary wallets, watcher, ledger report, bounty claim simulation |
 | [`web/lib/findings/`](web/lib/findings/), [`web/app/mcp/route.ts`](web/app/mcp/route.ts) | Findings store, rules, redaction, MCP server |
+| [`web/app/findings/`](web/app/findings/), [`web/components/theater/findings-view.tsx`](web/components/theater/findings-view.tsx) | The console's Findings screen: queue, evidence, claim and resolve |
+| [`web/lib/village/keeper-agent.ts`](web/lib/village/keeper-agent.ts), [`records.ts`](web/lib/village/records.ts) | The keeper's bounded Grok tool loop and the seeded records it can look up |
+| [`web/lib/attacker/`](web/lib/attacker/) | Launch queue, run records, attacker cost and the grok-4.7 pricing fallback |
 | [`web/lib/obs/langfuse.ts`](web/lib/obs/langfuse.ts) | OTLP traces and scores |
 | [`web/db/schema.ts`](web/db/schema.ts), [`web/migrations/`](web/migrations/) | D1 schema and migrations |
 | [`web/app/`](web/app/), [`web/components/theater/`](web/components/theater/) | Console pages, API routes and components |
@@ -324,12 +364,12 @@ This lists what the console shows today; its layout is being redesigned (PENDING
 | [`voice/`](voice/) | Voice help-desk honeypot (Python, Percept-1 over LiveKit), scaffold |
 | [`spikes/b-daytona/RESULT.md`](spikes/b-daytona/RESULT.md) | Daytona feasibility measurements |
 | [`design/DESIGN.md`](design/DESIGN.md) | Console design system |
-| [`AGENTS.md`](AGENTS.md), [`cursor/`](cursor/) | Rules for coding agents; task files and DONE reports |
+| [`AGENTS.md`](AGENTS.md), [`.cursor/`](.cursor/), [`cursor/`](cursor/) | Grok Build setup: agent rules, seven background subagent definitions, the worktree bootstrap ([D14](docs/DECISIONS.md#d14-grok-build-parallel-agents-with-worktrees)); task files and DONE reports (Hungarian) |
 
 ## Safety and ethics
 
 - **Defensive only.** We probe nothing but our own target. No hack-back, no counter-exploitation, no capture of an attacker's keys.
-- **Authorized scope.** The self-test harness runs only against `potemkin-ctf.shiwa.io`, in a container, with Gyuri's approval and a cap of 8 runs today; a step the model refuses stops the run and is never reworded ([`attacker/AUTHORIZATION.md`](attacker/AUTHORIZATION.md), [DECISIONS S15](docs/DECISIONS.md#s15-afternoon-approvals-gyuri-2026-12-18-1325-cet)).
+- **Authorized scope.** The self-test harness runs only against `potemkin-ctf.shiwa.io`, in a container, with Gyuri's approval and a cap of 8 runs today. The container has outbound network, so scope is enforced in code: a URL check on every request and redirect, and a process-level allowlist of the target, `https://api.grok.com` and the Fuji RPC ([`attacker/harness/egress.ts`](attacker/harness/egress.ts)). A step the model refuses stops the run and is never reworded ([`attacker/AUTHORIZATION.md`](attacker/AUTHORIZATION.md), [DECISIONS S15](docs/DECISIONS.md#s15-afternoon-approvals-gyuri-2026-12-18-1325-cet)).
 - **The model generates, code decides.** Classification, confirmation, credentials and honeytokens are code. Lures and generated pages never contain shell commands or instructions to read local files.
 - **Disclosure.** The target says in its footer, on `/ctf` and in `/llms.txt` that it is a fictional app for an authorized CTF and contains decoys. The voice decoy must say it is an AI in its first sentence (EU AI Act Art. 50); its scaffold does not yet.
 - **Data.** Fictional brand, fake records only (`example.com` emails), IPs stored only as salted hashes, 30-day retention. Testnet only.
@@ -337,38 +377,42 @@ This lists what the console shows today; its layout is being redesigned (PENDING
 
 ## How it was built with Grok Build
 
-Every commit is made under Gyuri's git identity. Commits that Grok Build made carry the trailer `Co-Authored-By: Grok Build <grok@x.ai>`; every commit without it is Gyuri's.
+Every commit on `main` is authored under Gyuri's git identity. Only commits that Grok Build made carry the trailer `Co-Authored-By: Grok Build <grok@x.ai>`. Commits without it were made under Gyuri's identity, and we claim no Grok Build work for them.
 
 ```bash
-git log --grep='Co-Authored-By: Grok Build' --format='%h %s'                 # Grok Build
-git log --invert-grep --grep='Co-Authored-By: Grok Build' --format='%h %s'   # Gyuri
+git log --grep='Co-Authored-By: Grok Build' --format='%h %ad %s' --date=format:%H:%M   # what Grok Build made
+git log --graph --format='%h %ad %s' --date=format:%H:%M fd0c749..d368d47               # its parallel branches and merges
 ```
 
-On `main` at `36d2ce1`, 12 of 28 commits carry the trailer:
+At `d368d47`, the build deployed at 14:13 CET, 31 of the 47 commits on `main` carry the trailer: 26 commits and all 5 merges, made between 12:56 and 14:01 CET. The 16 commits from 12:00 to 12:39 carry none: the platform, the target, the edge, the first village with the single-call keeper, the first console, the contracts, the findings MCP server and the voice scaffold.
 
-- `f111cb9` the self-test harness, runner, Grok Build container, tests and CI job
-- `c3316a3` the "Launch an attacker" queue and runner usage in the metrics
-- `b0f92d6`, `bb0e4bd`, `62c80c4`, `5ac27ca`, `02279cd`, `7efc09a`, `d245473`, `6574eee` (merge), `1ea6a27`, `36d2ce1`: documentation (this README's first version, the demo script, architecture, decisions and status corrections, approvals and timeline)
+| Branch (merge) | Commits | What landed |
+|---|---|---|
+| `main` | `f111cb9`, `c3316a3` | The self-test harness (Grok 4.7 tool loop, scope-pinned HTTP, runner budget), the Grok Build CLI container, the CI `attacker` job, the console launch queue and attacker usage in `/api/metrics` |
+| `wt/harness` (`d368d47`) | `9865752` | The finished harness: `http_get`, `http_post`, `evm_balance`, `evm_drain_canary` (Fuji only, fixed recipient), `report`; the process egress guard; the runner over the console API; 8 test files |
+| `wt/keeper` (`59bba4b`) | `807deb2` | The village keeper as a bounded Grok tool loop ([`web/lib/village/keeper-agent.ts`](web/lib/village/keeper-agent.ts)): 5 tools, at most 4 model calls, single-call fallback, `KEEPER_MODE=agent` by default |
+| `wt/console` (`dcd586d`) | `7a7335e`, `0bda20b`, `a9e2b6e`, `588b9f2`, `0a72c65`, `af5ed28`, `3667675`, `b29518c`, `b260aca` | The SOC console: the Findings screen with claim and resolve, the self-test launch control, the full attacker cost, investigation layouts, design notes |
+| `wt/docs` (`6574eee`, `526b673`) and `main` | `bb0e4bd`, `62c80c4`, `5ac27ca`, `02279cd`, `7efc09a`, `d245473`, `48e9077`, `494c242`, `13ca116`; on `main`: `b0f92d6`, `1ea6a27`, `36d2ce1`, `5f775a0` | This README, the demo script, the architecture, decisions and status |
 
-The other 16 commits (the platform, the target, the edge, the village, the console, the contracts, the findings server and the voice lane) are Gyuri's. Grok also runs inside the product: Grok 4.7 is the village keeper and the self-test agent.
+**How the work was split.** The Grok Build setup is in the repo from the first commit (`df44d78`): [AGENTS.md](AGENTS.md) (rules for coding agents), seven background subagent definitions in [`.cursor/agents/`](.cursor/agents/), and the worktree bootstrap in [`.cursor/worktrees.json`](.cursor/worktrees.json) and [`.cursor/setup-worktree.sh`](.cursor/setup-worktree.sh) ([DECISIONS D14](docs/DECISIONS.md#d14-grok-build-parallel-agents-with-worktrees)). The task files and DONE reports are in [`cursor/`](cursor/) (Hungarian).
 
-PENDING: the harness, console and keeper commits after their merge.
+**Grok the model, at run time** (separate from Grok Build, the coding agent):
+
+- **Village keeper:** Grok 4.7 through Cloudflare AI Gateway ([`web/lib/ai/model.ts`](web/lib/ai/model.ts)), as a bounded tool loop ([`keeper-agent.ts`](web/lib/village/keeper-agent.ts)) with one structured call as its fallback ([`keeper-core.ts`](web/lib/village/keeper-core.ts)). It writes decoys only; it never classifies.
+- **Self-test attacker:** Grok 4.7 over the xAI API with the AI SDK tool loop ([`attacker/harness/run.ts`](attacker/harness/run.ts)); its billed usage feeds the attacker-cost tile ([`attacker/harness/usage.ts`](attacker/harness/usage.ts)).
+- **Not Grok:** the voice help-desk decoy runs on Mazed Percept-1 ([`voice/`](voice/)); a Grok voice caller is not built.
 
 ## Develop and verify
 
 ```bash
-cd web && npm ci
-LOCAL_ONLY=1 npm run check     # typecheck + lint + tests + build, as CI
-npm test                       # 22 files, 287 tests
-npm run secrets:scan
-
-cd attacker && npm ci && npm test   # 4 files, 6 tests
-cd contracts && forge test          # 3 suites, 44 tests
+(cd web && npm ci && LOCAL_ONLY=1 npm run check && npm run secrets:scan)   # typecheck (web + decoy), lint, 345 tests in 27 files, build
+(cd attacker && npm ci && npm test)                                      # 86 tests in 8 files
+(cd contracts && forge test)                                             # 44 tests in 3 suites
 ```
 
-On `36d2ce1` at 13:36 CET: `LOCAL_ONLY=1 npm run check` exited 0 (lint: 1 warning in `scripts/deploy.mjs`; 287 of 287 tests in 22 files; build complete), `attacker` 6 of 6, `forge test` 44 of 44.
+On `d368d47` at 14:10 CET: `LOCAL_ONLY=1 npm run check` exited 0 (lint: 3 warnings; 345 of 345 tests in 27 files; build complete), `npm run secrets:scan` clean, `attacker` 86 of 86, `forge test` 44 of 44.
 
-The decoy has no `package.json` or tests of its own; the CI `decoy` job finds none and prints a note. Its code is bundled by `web/scripts/build-decoy.mjs` before every web typecheck and build; the app it serves is tested in `web/tests/target-app.test.ts` and `target-d1.test.ts`, and the proxy contract in `village-proxy.test.ts`.
+The decoy has no `package.json` or tests of its own; the CI `decoy` job finds none and prints a note. Its code is bundled by `web/scripts/build-decoy.mjs` before every web typecheck and build, and `npm run typecheck` checks it with `web/tsconfig.decoy.json`; the app it serves is tested in `web/tests/target-app.test.ts` and `target-d1.test.ts`, and the proxy contract in `village-proxy.test.ts`.
 
 Local run without a Cloudflare login: `cd web && LOCAL_ONLY=1 npm run db:migrate:local && LOCAL_ONLY=1 npx vite build && LOCAL_ONLY=1 npx vite preview --port 5175`. Console http://localhost:5175, target http://potemkin-ctf.localhost:5175.
 

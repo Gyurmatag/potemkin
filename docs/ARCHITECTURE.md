@@ -91,7 +91,7 @@ every request -> Theater DO event (broadcast) + D1 row + Langfuse span (waitUnti
   - headers `x-daytona-preview-token: <token>` and `X-Daytona-Skip-Preview-Warning: true`
   - `Location` and absolute URLs rewritten back to `potemkin-ctf.shiwa.io`
   - identical response headers to the real target (Server, cookies)
-- **Village keeper (generation fallback, `lib/village` + `lib/ai`):** today a generator, one structured call per unknown path (**PENDING: keeper mode**; a bounded tool-loop agent behind a flag is in progress). On a 404 from the village, the Worker asks Grok 4.7 (low reasoning effort (AI SDK: `providerOptions: { xai: { reasoningEffort: "low" } }`; Responses API: `reasoning: { effort: "low" }`)) for a consistent artifact. The output is structured:
+- **Village keeper (generation fallback, `lib/village` + `lib/ai`):** with `KEEPER_MODE=agent` (the default) a bounded Grok tool loop (`lib/village/keeper-agent.ts`: `read_village_state`, `read_artifact`, `lookup_records`, `plant_bait`, `write_page`; at most 4 model calls, `write_page` forced after 7 s, abort at 16 s, every call budgeted); when it fails, the single structured call below is the fallback, and with `KEEPER_MODE=single` it is the only path. On a 404 from the village, the Worker asks Grok 4.7 (low reasoning effort (AI SDK: `providerOptions: { xai: { reasoningEffort: "low" } }`; Responses API: `reasoning: { effort: "low" }`)) for a consistent artifact. The output is structured:
   ```ts
   { status: 200 | 403 | 404, contentType: string, body: string, plantHoneytokens: boolean }
   ```
@@ -174,7 +174,7 @@ A self-test of our own perimeter: it plays the client the defense is built to ca
 
 - **Wallet tools (decided in DECISIONS S16):** `evm_balance(address)` is read-only; `evm_drain_canary(privateKey)` signs only on chain 43113, sends only the canary's EURC and then its remaining AVAX minus gas to the harness's own address from its env (never an address chosen by the model), refuses keys that derive to OPERATOR, a reporter or the harness itself, sends at most 2 transactions per run and redacts the key from every log. This is what triggers the chain watcher and `ThreatLedger.report` in the demo.
 
-> **PENDING:** the merged harness code for these tools, its commands, and the live-run timings (at most 8 live runs today, DECISIONS S15).
+- **Code and commands:** `attacker/harness/` (merged in `d368d47`; tools `http_get`, `http_post`, `evm_balance`, `evm_drain_canary`, `report`; process egress allowlist in `egress.ts`). The demo path is the image `potemkin-harness:0.1.0` (`docker build -t potemkin-harness:0.1.0 attacker`), started by `npm run runner` for a launch queued from the console. Live run 1 (2026-12-18 14:16 CET) was refused by the xAI API before its first step (STATUS.md); live-run timings are pending a completed run.
 
 ## 9. Data model (D1)
 

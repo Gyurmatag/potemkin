@@ -6,7 +6,7 @@ like an ordinary account help desk, but every lookup returns planted honeytoken 
 reported, so a social-engineering attempt on the phone is scored and tied to the attacker's
 web session.
 
-Grok chooses Sophie's words through Percept-1; this file chooses what she is allowed to do.
+Percept-1 (Mazed) chooses Sophie's words; this file chooses what she is allowed to do.
 Run: `uv run python -m potemkin_voice.decoy dev` (needs LIVEKIT_* and MAZED_API_KEY).
 """
 

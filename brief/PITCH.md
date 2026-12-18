@@ -43,7 +43,7 @@ Rétegek:
    - állapotok: normal, suspect, confirmed (a Gingerbread House megerősítés-alapú modellje nyomán)
 2. **Támadónkénti álcég (Daytona):**
    - a megerősített támadó saját, hálózatilag zárt sandboxot kap, ugyanazon a hostneven át proxyzva
-   - az álcég a cél app kódjából készült, a Grok Builddel
+   - az álcég a cél app saját kódjából készül (ugyanaz a Hono modul fut élesben és a faluban)
    - az ismeretlen útvonalakra a "village keeper" (Grok 4.7) generál konzisztens tartalmat, amit támadónként tárolunk (az AgentSnare elve). Ez a védekező oldal agentje; az osztályozás közben determinisztikus kód marad.
 3. **Canary-k és lánc (Avalanche Fuji):**
    - csali kulcsok és jelszavak
@@ -97,7 +97,7 @@ Rétegek:
 
 | Szponzor | Mit csinál a Potemkinben | Mennyire lényegi |
 |---|---|---|
-| SpaceXSI / Grok | A Grok a védekező agent: a "village keeper" élőben írja az álcéget ("generated now" jelvények). A Grok Build építette az egészet párhuzamos agentekkel (a repó története). "We red-teamed ourselves with Grok Build", soha nem "Grok steals crypto". | Központi |
+| SpaceXSI / Grok | A Grok a védekező agent: a "village keeper" élőben írja az álcéget ("generated now" jelvények). A Grok Build párhuzamos worktree-branchekben építette a délutáni részt: `d368d47`-nél a 47 commitból 31 viseli a trailerét (öntesztelő támadó, keeper agent, SOC konzol, dokumentáció); ellenőrzés: `git log --grep='Co-Authored-By: Grok Build'`. "We red-teamed ourselves with a Grok 4.7 agent that Grok Build wrote", soha nem "Grok steals crypto". | Központi |
 | Daytona | Támadónként egy hálózatilag zárt sandbox, ebben fut az álcég. | Központi |
 | Avalanche / Team1 | Csali wallet, `ThreatLedger` két riportolóval, `BountyVault`, ami a listát olvassa és megjelölt címnek nem fizet. Stretch: x402 tarpit USDC-vel. | Központi |
 | Mazed | Percept-1 hangcsali: az Acme help desk egy LiveKit szobában, a hívó a támadónk Grok hang-agentje vagy egy zsűritag kamerával ("see and talk"). LiveKit fiók és Python worker kell (DECISIONS S10); csak ha 15:00-ig fut. | Opcionális |

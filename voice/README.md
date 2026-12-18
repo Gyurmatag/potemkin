@@ -35,7 +35,7 @@ cd voice
 uv run python -m potemkin_voice.decoy dev     # LiveKit agent worker, waits for a room
 ```
 
-The decoy's instructions and tripwires are deterministic code in `decoy.py`; Grok picks
+The decoy's instructions and tripwires are deterministic code in `decoy.py`; Percept-1 picks
 the words, never the policy. See `cursor/08-attacker-voice.md` for how the caller side and
-the web↔call correlation are meant to work; the attacker agent itself is built with Grok
-Build.
+the web↔call correlation are meant to work; a Grok voice caller (`livekit-plugins-xai`) is
+planned and not built. The web self-test attacker in `attacker/` was built with Grok Build.
