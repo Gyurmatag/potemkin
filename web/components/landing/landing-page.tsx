@@ -22,8 +22,9 @@ export function LandingPage({ origin, ledgerAddress }: { origin: string; ledgerA
             <span className="accent-serif">Deception</span> for the AI agents that attack your app
           </h1>
           <p className="max-w-[38rem] text-[1.1875rem] leading-[1.6] text-ink-2 lg:pb-3">
-            Potemkin sits behind your site with one line of code. People and AI agents get your real app. The ones that use a
-            planted key or send an exploit are moved into their own decoy copy, and the address that drains a planted wallet is recorded on-chain.
+            Potemkin runs your app on the edge and plants per-session keys that only an automated client picks up. People and AI
+            agents get your real app. The ones that use a planted key or send an exploit are moved into their own decoy copy, and the
+            address that drains a planted wallet is recorded on-chain.
           </p>
         </div>
         <div className="mt-10 flex flex-wrap gap-3">
@@ -48,8 +49,8 @@ export function LandingPage({ origin, ledgerAddress }: { origin: string; ledgerA
             From one script tag to a <span className="accent-serif">village</span> per attacker
           </h2>
           <p className="max-w-[38rem] self-end text-[1.0625rem] leading-[1.65] text-muted-foreground">
-            Nothing to rewrite and nothing to host. Potemkin runs at the edge in front of your app, keeps state per session, and
-            starts an isolated sandbox only when a session has proven what it is.
+            Start with one script tag on any page. For enforcement, the app runs behind Potemkin's edge, which keeps state per
+            session and starts an isolated sandbox only when a session has proven what it is.
           </p>
         </div>
         <ol className="mt-14 grid gap-3 md:grid-cols-3">
@@ -109,7 +110,7 @@ export function LandingPage({ origin, ledgerAddress }: { origin: string; ledgerA
       <section className="mx-auto w-full max-w-[1440px] px-5 pt-32 sm:px-8">
         <h2 className="display max-w-[44rem] text-[clamp(2rem,3.6vw,3.25rem)]">Built on real infrastructure, end to end</h2>
         <dl className="mt-12 grid gap-px overflow-hidden rounded-[24px] border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-          <Fact title="Cloudflare Workers" text="The edge proxy in front of your app, with a Durable Object holding each session's state." />
+          <Fact title="Cloudflare Workers" text="Serves your app at the edge, with a Durable Object holding each session's state." />
           <Fact title="Daytona sandboxes" text="Every confirmed attacker gets its own isolated sandbox running the decoy copy." />
           <Fact title="Grok" text="Writes the decoy pages and data on the spot. It never decides who is an attacker." />
           <Fact title="Avalanche" text="Canary testnet wallets and the shared ThreatLedger contract on the Fuji testnet." />
@@ -126,7 +127,7 @@ export function LandingPage({ origin, ledgerAddress }: { origin: string; ledgerA
               Put your app behind a <span className="accent-serif">facade</span>
             </h2>
             <p className="text-[1.0625rem] leading-[1.65] text-white/70">
-              Sign in, add your site, paste the line, and launch a self-test agent against it to watch the whole path once.
+              Sign in, add your site, paste the line, and send a test probe to watch its session arrive in the Theater.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-12 bg-white px-6 text-base text-ink hover:bg-white/90">
