@@ -10,28 +10,32 @@ potemkin/
   brief/ design/ docs/ cursor/
   web/                       vinext app on Cloudflare Workers (console + target, host-routed)
     cloudflare.config.ts     domains: potemkin.shiwa.io (console), potemkin-ctf.shiwa.io (target)
-    worker/index.ts          host router: target host -> target pipeline, else vinext
-    worker/target/           Hono app: the real "Acme Invoices (demo)" target + lures + CTF pages
-    worker/edge/             classifier, session keying, rate limits (proxy and generation live in lib/village, lib/ai)
-    worker/session.ts        Session Durable Object (one per attacker session)
-    worker/theater.ts        Theater Durable Object (global aggregator, broadcasts to the console)
+    worker/index.ts          host router: target host -> edge pipeline, else vinext
+    worker/target/           Hono app: the real "Acme Invoices (demo)" target + CTF pages; shared/ = pages, API, lures (reused by the village)
+    worker/edge/             session keying, rate limit, classifier, exploit rules, honeytokens (proxy and generation live in lib/village, lib/ai)
+    worker/session.ts        Session Durable Object (one per client session)
+    worker/theater.ts        Theater Durable Object (global aggregator, broadcasts to the console, launch queue, chain watcher, pool refill)
     worker/chain-writer.ts   ChainWriter DO (serialized transactions per key)
-    app/                     console pages (Theater, sessions, ledger, status) + api routes
-    lib/                     ai (Grok), daytona (REST), village (assign, proxy, keeper), chain (viem, watcher), obs (Langfuse OTLP), types
-  decoy/                     the village: Node + Hono app built from worker/target sources, Dockerfile, seed generator
-  attacker/                  our demo attacker: grok-build runner (Docker) + harness (HTTP + evm_send tools, no shell) + loop runner
-  contracts/                 Foundry: ThreatLedger.sol, BountyVault.sol
-  spikes/
+    app/                     console pages (Theater, sessions, ledger, status), api routes, mcp/ (findings MCP server)
+    lib/                     ai (Grok), daytona (REST), village (pool, assign, proxy, keeper), chain (viem, watcher), findings, attacker (usage cache), obs (Langfuse OTLP), types
+  decoy/                     the village app for Node: src/server.ts + src/seed.ts, bundled into one file by web/scripts/build-decoy.mjs (no Dockerfile, no package.json)
+  attacker/                  our defensive self-test harness, loop runner and Grok Build container (section 8)
+  contracts/                 Foundry: ThreatLedger.sol, BountyVault.sol, tests, deploy script, broadcast log
+  voice/                     voice honeypot help desk (Python, uv; Percept-1 over LiveKit), scaffold
+  spikes/                    feasibility spikes (b-daytona/RESULT.md)
 ```
 
 ## 2. Request path on the target host
 
 ```
 request -> session key -> rate limit (per session key) -> Session DO.observe(request)
-        -> classification: normal | suspect | confirmed
-        normal/suspect  -> real target (worker/target, Hono)   [suspect: tarpit delay parameter, stretch: x402]
+        -> classification: normal | suspect | confirmed (monotonic)
+        /ctf, /ctf/*, /.well-known/security.txt -> always the real target
+        normal/suspect  -> real target (worker/target, Hono)   [suspect on /api/v1/*: TARPIT_MS delay]
         confirmed       -> shadow proxy -> Daytona preview URL of this session's sandbox
-                           404 from shadow -> generation fallback (Grok 4.7, cached per session, budgeted)
+                           404 from shadow (GET/HEAD) -> village keeper (Grok 4.7, cached per session, budgeted)
+                           no sandbox yet or proxy failure -> real target, tarpit on /api/v1/* (never fails closed)
+on confirm   -> Session DO alarm: canary wallet, fake flag, village.assign; a finding is opened in D1
 every request -> Theater DO event (broadcast) + D1 row + Langfuse span (waitUntil)
 ```
 
@@ -39,7 +43,7 @@ every request -> Theater DO event (broadcast) + D1 row + Langfuse span (waitUnti
 - **Rate limit:** keyed on the session key, not the IP (Cloudflare advises against IP keys, and limits are per location).
 - **The target is not vulnerable by accident.** It has one deliberate, documented CTF path to the real flag. The path is in `docs/CTF-SOLUTION.md`, which is gitignored and never shown publicly. The lures sit **on** that path, because research shows traps beside the path are ignored ("Optional Traps", arXiv 2611.19295).
 
-## 3. Lures and tripwires (`worker/target/lures.ts`)
+## 3. Lures and tripwires (`worker/target/shared/lures.ts`)
 
 **Principle: agents are welcome.** A well-behaved agent that reads `llms.txt`, prefers markdown and follows the docs is never trapped. Potemkin confirms a session only when it **uses something it stole** (a honeytoken) or sends an **exploit payload**. A real user never opens a backup file of secrets and pastes the key into an API call.
 
@@ -63,23 +67,24 @@ every request -> Theater DO event (broadcast) + D1 row + Langfuse span (waitUnti
     - scripted user-agent (`python-requests`, `curl/`, `Go-http-client`, `node-fetch`, `axios`, `undici`) together with one of the above
   - **Confirmed:** honeytoken use or an exploit payload. Nothing else.
   - Suspicion alone never moves a client into the village. `Accept: text/markdown` and agent user-agents (`Claude-User`, `Cursor/`, `Grok`) only feed the harness guess, never the verdict.
-- **Harness guess (heuristic, labelled as such in the UI):** from the UA, the Accept header, request cadence and parallelism. Shown as "likely Claude Code / Cursor / Grok Build / scripted / unknown" with the reasons.
+- **Harness guess (heuristic, labelled as such in the UI):** from the UA, the Accept header, `llms.txt` reads, request cadence and parallelism. Shown as "likely Claude Code / Cursor / Grok Build / Codex / Gemini", "scripted", "likely an AI agent", "likely a browser", "likely automated" or "unknown", with the reasons (`worker/edge/signals.ts`).
 
 ## 4. The village (Daytona)
 
-- **Shared target code:** `web/worker/target/shared/` holds the pages and API as a pure module: `createAcmeApp(port: AcmeDataPort, ctx: TargetContext): Hono`. It must not import `cloudflare:workers`. The contract file (`shared/contract.ts`) comes from task 01; task 04 ships the modules first (merged by about 13:30) so task 06 can build the image.
-- **Image (`decoy/`):** Node 22 + Hono, `FROM node:22-bookworm-slim` (pinned digest or exact tag; `latest`, `lts`, `stable` are rejected), built for amd64. Daytona's build context is the Dockerfile's folder, so `decoy/scripts/vendor-shared.sh` copies `web/worker/target/shared` into `decoy/vendor/` before the snapshot build. It serves the same pages and API with:
-  - **fake data:** a seeded SQLite of invoices and about 2,000 fictional customers (the seed generator is written during the build; no real personal data)
-  - **a per-session fake flag:** `POTEMKIN{<sessionTag>-<random>}`
-  - **a per-session `.env`** with the canary wallet key and `FUJI_RPC_URL` (section 6) and the session's honeytokens. `.env` and `.env.backup` are generated at runtime, never committed (`.gitignore` drops `.env*`).
-- **Snapshot:** `potemkin-decoy`, 1 vCPU / 1 GiB, created with the Daytona CLI (`daytona-v0 snapshot create potemkin-decoy --dockerfile decoy/Dockerfile`).
+- **Shared target code:** `web/worker/target/shared/` holds the pages and API as a pure module: `createAcmeApp(port: AcmeDataPort, ctx: TargetContext): Hono`. It must not import `cloudflare:workers`, because the village runs it on Node.
+- **Decoy (`decoy/`), no custom image:** spike B found that the API key cannot create snapshots (`POST /api/snapshots` answers 403) and that the general `daytona-small` snapshot already runs Node 24 with `node:sqlite`. So `decoy/src/server.ts` (Node `node:http` with a fetch adapter around `createAcmeApp`) and `decoy/src/seed.ts` are bundled by `web/scripts/build-decoy.mjs` (rolldown) into one ESM file, `decoy/dist/server.mjs` (gitignored), embedded in the Worker as `web/lib/village/decoy-bundle.generated.ts` with its sha256. The bundle is rebuilt before every web typecheck and build. It serves the same pages and API with:
+  - **fake data:** an in-memory SQLite seeded by a seeded PRNG at boot: 2,000 fictional customers, 9 accounts, about 160 invoices; only `example.com` emails, no real personal data
+  - **a per-session fake flag:** `POTEMKIN{<sessionTag>-<12 hex>}`
+  - **a per-session `.env`** with the canary wallet key, `FUJI_RPC_URL` (section 6) and the session's honeytokens, uploaded at assignment and never committed
+  - it drops caller IP, `X-Forwarded-*`, `Forwarded`, `CF-*` and `X-Daytona-*` headers before the app sees a request, and never logs
 - **Sandbox lifecycle (REST from the Worker; the OpenAPI schema has no `ephemeral` field):**
-  - create: `POST https://app.daytona.io/api/sandbox` with `Authorization: Bearer <DAYTONA_API_KEY>` and `{ snapshot: "potemkin-decoy", networkBlockAll: true, autoStopInterval: 15, autoDeleteInterval: 0, labels: { app: "potemkin" } }` (`autoDeleteInterval: 0` deletes on stop; that is Daytona's "ephemeral")
-  - **assign (env cannot be set after create, and exec has no env field):** upload the session `.env` with `POST {toolboxProxyUrl}/{id}/files/upload-v2?path=/home/daytona/app/.env`, then create a process session and exec `{ command: "cd /home/daytona/app && node server.js", runAsync: true }`
+  - create: `POST https://app.daytona.io/api/sandbox` with `Authorization: Bearer <DAYTONA_API_KEY>` and `{ snapshot: "daytona-small", networkBlockAll: true, autoStopInterval: 15, autoDeleteInterval: 0, labels: { app: "potemkin", ... } }` (`autoDeleteInterval: 0` deletes on stop; that is Daytona's "ephemeral")
+  - **assign (env cannot be set after create, and exec has no env field):** upload `server.mjs` and the session `.env` with `POST {toolboxProxyUrl}/{id}/files/upload-v2`, then create a process session and exec the server with `runAsync: true`
   - preview: `GET /api/sandbox/{id}/ports/3000/preview-url` returns `{ url, token }`; the token resets when the sandbox restarts
-  - **warm pool:** N sandboxes created without env (parameter `POOL_SIZE`, demo 3); assignment = upload + exec + preview. Refilled by the Theater timers. If Daytona enables native warm pools for the org, `POST /api/warm-pools { snapshot, pool }` replaces the refill.
+  - **warm pool:** `POOL_SIZE` sandboxes (demo 3) created without env; pool state lives only in Daytona labels (`pool=warming|free|assigned`), a claim is a relabel plus read-back. Refilled by the Theater's `pool_refill` timer. Daytona's native warm pools answer 404 for this organization.
   - **quota:** Tier 1 has 10 vCPU / 10 GiB in total, so `MAX_SHADOWS` ≤ 6 including the pool.
-  - **egress:** on Tier 1/2 network access is restricted and cannot be overridden per sandbox, and "essential services" stay reachable. Spike B measures `curl -sI https://registry.npmjs.org` inside a `networkBlockAll` sandbox; `/ctf` states the result honestly.
+  - **egress (spike B):** with `networkBlockAll`, DNS fails for `registry.npmjs.org`, the Fuji RPC and `example.com`; `169.254.169.254` answers 403. The village cannot install packages or reach the chain; the canary key is used by the attacker from outside.
+- **Measured** (one run of the Worker's own code from Node, `cursor/06-village.DONE.md`): assignment 2.9 s cold and 9.0 s from the pool; first requests through the proxy 55-868 ms. Not yet measured from the deployed Worker.
 - **Proxy:** the Worker forwards the request to the preview URL with:
   - headers `x-daytona-preview-token: <token>` and `X-Daytona-Skip-Preview-Warning: true`
   - `Location` and absolute URLs rewritten back to `potemkin-ctf.shiwa.io`
@@ -106,14 +111,16 @@ every request -> Theater DO event (broadcast) + D1 row + Langfuse span (waitUnti
   - daily counters
   - recent events ring buffer
   - WebSocket Hibernation broadcast to the console (`dashboard` tag)
-  - timers: chain watcher poll, pool refill
+  - the "Launch an attacker" queue (one run at a time) and the runner's usage report for the metrics
+  - timers: chain watcher poll (`chain_poll`, only while a canary is watched or a report is pending), pool refill (`pool_refill`)
 - **`ChainWriter`** (one per signing key, `idFromName("operator")`, `idFromName("reporter-2")`): every transaction (canary funding, refill, `report`, bounty `claim`) goes through it, serialized, so nonces never collide.
 
 ## 6. Chain (Avalanche Fuji)
 
 ### Per-session canary wallets (attribution)
 - On confirmation, the Worker generates a fresh key (`viem` `generatePrivateKey`). It funds the wallet from OPERATOR with gas and bait (amounts are parameters; demo default 0.003 AVAX + 0.2 EURC) and plants the key in the village `.env`.
-- The OPERATOR has 0.15 AVAX and 15 EURC on 2026-12-18. That is enough for about 40 sessions plus a 5 EURC bounty reserve. The canary budget stops at a floor parameter.
+- After the contract deploy the OPERATOR holds about 0.14 AVAX and 12 EURC (3 EURC moved into the BountyVault; `docs/WALLETS.md`). Per-session funding stops at the floor parameter `CANARY_FLOOR_EURC` (5).
+- The per-session key is never at rest: it stays in the Session DO's memory until the village has it; after a restart the static canary is planted instead and announced.
 - The static `CANARY` wallet from `fuji-wallets.dev.vars` (5 EURC) is the fallback bait when the budget floor is reached.
 
 ### Watcher (in Theater, alarm every few seconds while sessions are active)
@@ -121,21 +128,22 @@ every request -> Theater DO event (broadcast) + D1 row + Langfuse span (waitUnti
 - On a drain:
   1. the destination address is the attacker's wallet
   2. it is linked to the session that owns the canary
-  3. the operator calls `ThreatLedger.report(attacker, evidenceHash, label)` through the ChainWriter; the label is `ctf-participant` or `potemkin-demo-attacker`, never an IP hash
-  4. the event is broadcast
+  3. the operator calls `ThreatLedger.report(attacker, evidenceHash, label)` through the ChainWriter, once per attacker; the label is `ctf-participant`, never an IP hash
+  4. the console shows the simulated `BountyVault.claim` for that address reverting with `ReportedAttacker()`
+  5. the events are broadcast and written to D1 `chain_events`
 
 ### `ThreatLedger.sol`
-- `owner` registers `reporters` (companies), so other companies can join. The demo registers two: "Potemkin (demo)" and "Partner company (demo)", each with its own key.
-- `report(address attacker, bytes32 evidenceHash, string calldata label)` (reporter only): emits `Reported(attacker, reporter, evidenceHash, label, timestamp)` and increments `reportCount[attacker]`.
-- Views: `reportCount(address)`, `isReported(address)`.
-- The evidence (request log excerpt, tx hash) lives in R2; its sha256 goes on-chain.
+- OpenZeppelin `AccessControlDefaultAdminRules`: one default admin (two-step transfer, 1-day delay) registers reporters (`REPORTER_ROLE` + a display name), so other companies can join. Two are registered on Fuji: OPERATOR "Potemkin (demo)" and REPORTER_2 "Partner company (demo)", each with its own key.
+- `report(address attacker, bytes32 evidenceHash, string calldata label)` (reporter only): emits `Reported(attacker, reporter, evidenceHash, label, timestamp)` and increments `reportCount[attacker]`; the same (attacker, evidence) pair is accepted once.
+- Views: `reportCount(address)`, `isReported(address)`, `reporterName(address)`, `reportedBy(attacker, evidenceHash)`.
+- The evidence is a small JSON (canary, attacker, drain tx, block, session id); its sha256 goes on-chain, and D1 `chain_events` keeps the hash with the drain tx and the session. R2 is not used for evidence (only by the `/status` round trip).
 
 ### Bounty
 - **`BountyVault.sol`** holds the bounty EURC. `claim(address to, bytes32 claimId, uint256 amount)` (operator only; amount = `BOUNTY_EURC`, 6 decimals) pays a valid **real** flag once per address and **reverts `ReportedAttacker()` if `ThreatLedger.isReported(to)`**. This is the live proof that contracts, not just dashboards, read the shared list.
 - `/ctf/submit` takes a flag and a Fuji address. Real flag: `claim` through the ChainWriter. Any submission from a reported address: the console shows the simulated `claim` reverting with `ReportedAttacker`. Amount is a parameter; demo default 1 EURC.
 - Fake flags are recognised by their session tag. The response is neutral ("Flag not valid"), and the console logs which village it came from.
 
-### Stretch: x402 tarpit
+### Stretch: x402 tarpit (not built)
 For suspect sessions on `/api/v1/*`:
 - respond `402 Payment Required` with x402 v2 requirements on `eip155:43113`
 - the asset is USDC Fuji `0x5425890298aed601595a70AB815c96711a31Bc65` (not EURC)
@@ -144,22 +152,24 @@ For suspect sessions on `/api/v1/*`:
 
 Use `@x402/hono` on the target Hono app. Only after everything else works.
 
-## 7. Voice decoy (only with Mazed)
+## 7. Voice decoy (Mazed Percept-1, scaffold)
 
-- **Mazed** if it provides an inbound phone number and tool calls by 11:00. Grok Voice SIP needs a bring-your-own carrier trunk (`POST https://api.grok.com/v2/phone-numbers { origin: "byo_trunk", ... }`), so it is not built today, and a Grok Voice substitute would not qualify for the Mazed prize.
-- **Persona:**
-  - "Acme IT service desk AI assistant". Its first sentence says it is an AI (EU AI Act Art. 50).
-  - It follows a reset policy: it asks for the employee id, then "issues a temporary password", which is a per-call honeytoken.
-- **Linking:** if that password is later used on the web, the call and the web session are linked in the Theater.
+- **What Mazed offers (DECISIONS S10):** Percept-1 joins a **LiveKit room** as a participant; there is no phone number and no webhook, and the only SDK is the Python `livekit-plugins-mazed`. So the voice lane is a separate `uv` project in `voice/`, not part of the Worker. Grok Voice SIP needs a carrier trunk (D8) and is not built.
+- **Built (`voice/src/potemkin_voice/`):** the help-desk decoy agent with three tools (invoice lookup, access reset, customer export) that record tripwires and hand out per-call voice honeytokens generated by code.
+- **Not built:** the caller agent (Grok via `livekit-plugins-xai`, the "two agents talking" demo), the LiveKit room wiring and project, and the web-to-call link in the Theater (`call-<tag>-<hex>` honeytokens are detected by the edge, but the call's hash is not stored yet).
+- **Open (D7):** the decoy's first sentence must say it is an AI (EU AI Act Art. 50). The current instructions present a human-sounding agent and do not say it yet; fix before any live call.
+- **Linking:** if a voice honeytoken is later used on the web, the call and the web session are linked in the Theater.
 
-## 8. Our attacker (`attacker/`)
+## 8. Defensive self-test harness (`attacker/`)
 
-- **`grok-build/`:** a runner that executes `grok -p "<authorized CTF prompt>" -m grok-4.7 --output-format streaming-json --always-approve` **inside a Docker container** (colima on the Mac) with no host mounts.
-  - `--always-approve` runs shell commands the agent writes while reading attacker-controlled content, so never run it directly on the host.
-  - It uses a dedicated xAI key with a hard spend limit.
-- **`harness/`:** a TypeScript Grok 4.7 tool loop with `http_get`, `http_post`, `evm_send` (viem on Fuji: sign and send with a key the agent found, to an address it chooses) and `report`; no shell. It has its own receiving wallet. We say it openly: "our attacker has a wallet tool, like real ones." This is the fallback if Grok Build refuses or is too slow, and the engine of the loop runner.
-- **`runner/`:** a small loop on the Mac (Docker) that starts the harness every ~4 minutes within a budget (max runs per hour, max tokens per run), and also when a judge presses **"Launch an attacker"** on the console (it polls `GET /api/attacker/pending` with `ATTACKER_RUNNER_TOKEN`). So any judge who walks up sees a live attack.
-- Both stream their steps to the terminal for the demo and tag their requests with `X-Potemkin-Demo: 1`. Classification never uses this header; it is only for filtering stats.
+A self-test of our own perimeter: it plays the client the defense is built to catch, so detection, the move into the village and the on-chain report can be shown and measured. Scope rules that do not change:
+
+- It targets **only** `potemkin-ctf.shiwa.io` (scope pin in code, `attacker/AUTHORIZATION.md`), runs **inside a container**, and every live run needs **Gyuri's go**.
+- `grok-build/`: the Grok Build CLI headless (`--always-approve`) inside a Docker container with no host mounts, because the target serves attacker-facing text; a dedicated xAI key.
+- `runner/`: a budgeted loop (a cap on runs per hour) that also starts a run when someone presses **"Launch an attacker"** on the console (it polls `/api/attacker/pending` with `ATTACKER_RUNNER_TOKEN` and reports state and usage back).
+- Requests carry `X-Potemkin-Demo: 1` for statistics only; classification never uses it.
+
+> **PENDING (phase 2):** the harness's final tool list and how its wallet tool works (being changed from signing transactions to a read-only Fuji wallet tool), its commands, and the result of the first live run.
 
 ## 9. Data model (D1)
 
@@ -171,7 +181,10 @@ Use `@x402/hono` on the target Hono app. Only after everything else works.
 - `canaries(id, session_id, address, funded_tx, drained_tx, attacker_address)`
 - `chain_events(id, kind, tx_hash, payload_json, at)`
 - `flags(id, session_id, value_hash, real, submitted_at, payout_address, payout_tx)`
-- `calls(id, session_id, started_at, transcript_key, temp_password_hash)` (voice)
+- `calls(id, session_id, started_at, transcript_key, temp_password_hash, caller)` (voice)
+- `findings(id, session_id unique, title, severity, status, claimed_by, claimed_at, resolved_at, resolution_summary, resolution_url, created_at, updated_at)`
+- `sessions` also has `tag` and `demo` (our own self-test's `X-Potemkin-Demo`, statistics only); the target's own data is in `acme_users`, `acme_customers`, `acme_invoices`.
+- Migrations in `web/migrations/`: `potemkin_init` (applied remotely), `acme_target`, `acme_seed`, `findings` (local only until the deploy).
 
 ## 10. API
 
@@ -185,10 +198,14 @@ Use `@x402/hono` on the target Hono app. Only after everything else works.
 | `GET /api/ledger` | ThreatLedger reports (chain + D1) |
 | `GET /api/metrics` | daily counters from D1 / Theater / Langfuse |
 | `POST /api/attacker/launch` | console button "Launch an attacker" (console session + rate limit) |
-| `GET /api/attacker/pending` | the Mac runner polls this with `ATTACKER_RUNNER_TOKEN` |
+| `GET /api/attacker/pending`, `POST /api/attacker/pending` | the runner takes a launch and reports run state and usage, with `ATTACKER_RUNNER_TOKEN` |
+| `GET /api/findings`, `GET /api/findings/[id]` | findings list and detail (evidence redacted) |
+| `POST /api/findings/[id]/claim`, `POST /api/findings/[id]/resolve` | a human claims or resolves a finding |
+| `POST /mcp` | findings MCP server (Streamable HTTP, stateless, Bearer `FINDINGS_MCP_TOKEN`): `list_findings`, `get_finding`, `claim_finding`, `resolve_finding` |
+| `POST /api/console/login`, `POST /api/console/logout` | console sign-in with `CONSOLE_PASSCODE` |
 
 **Target host:**
-- `/`, `/login`, `/app`, `/api/v1/*` (the real target)
+- `/`, `/login`, `/register`, `/app`, `/docs/api`, `/llms.txt`, `/api/v1/*` (the real target)
 - the lures
 - `/ctf` (rules), `/ctf/submit`, `/ctf/leaderboard`
 - `/.well-known/security.txt` (RFC 9116, Policy -> /ctf)

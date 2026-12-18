@@ -1,6 +1,6 @@
 # 01 skeleton: done and deployed (2026-12-18)
 
-Built from the deployed Vienna base (`~/Desktop/hackathon-base/web`), reusing the tested Pfand libraries. Deployed with Gyuri's go on 2026-12-18; not committed yet (no git repo).
+Built from the deployed Vienna base (`~/Desktop/hackathon-base/web`) and its tested libraries. Deployed with Gyuri's go on 2026-12-18, before the repository existed; it is part of the first commit `df44d78`.
 
 ## What is in place
 
@@ -34,6 +34,6 @@ Built from the deployed Vienna base (`~/Desktop/hackathon-base/web`), reusing th
 
 ## Open
 
-- Gyuri: `git init` + first commit (REGGEL-TEENDOK A/0), then the leak check below, then a screenshot of https://potemkin.shiwa.io/status here.
-- Leak check after the first commit (from cursor/01-skeleton.md, prints nothing): `git log -p --all | grep -qF -f <(grep -hE '^[A-Z0-9_]+=' fuji-wallets.dev.vars .dev.vars | cut -d= -f2- | grep -vE '^https?://|^(true|false)$' | awk 'length>=16') && echo LEAK || echo clean`
+- Gyuri: a screenshot of https://potemkin.shiwa.io/status here.
+- Done: the repository exists (first commit `df44d78`). The leak check from cursor/01-skeleton.md (prints only one word) answered `clean` on 2026-12-18 13:16 CET over every branch: `git log -p --all | grep -qF -f <(grep -hE '^[A-Z0-9_]+=' fuji-wallets.dev.vars .dev.vars | cut -d= -f2- | grep -vE '^https?://|^(true|false)$' | awk 'length>=16') && echo LEAK || echo clean`
 - `/.well-known/security.txt` and the `/ctf` contact line: task 04/09, after Gyuri picks the contact.

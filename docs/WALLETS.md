@@ -14,7 +14,7 @@ Explorer: `https://testnet.snowtrace.io/address/<address>`
 
 ## Topping up
 
-- **AVAX:** Builder Hub faucet (Gyuri's account, 0.5 AVAX per day; cooldown until about 00:50 on 2026-12-19), or ask the Pfand OPERATOR (`0xA948dAaB80C7576E968ED50b18EB8A052509B12C`) for a transfer if Pfand is not used.
+- **AVAX:** Builder Hub faucet (Gyuri's account, 0.5 AVAX per day; cooldown until about 00:50 on 2026-12-19).
 - **EURC:** https://faucet.circle.com, 20 EURC per address every 2 hours, reCAPTCHA (Gyuri by hand).
 
 ## Contracts (Avalanche Fuji, deployed 2026-12-18)
