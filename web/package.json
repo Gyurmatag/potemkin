@@ -55,7 +55,7 @@
     "build": "vite build",
     "start": "vite preview",
     "deploy": "node scripts/deploy.mjs",
-    "typecheck": "cf workers types && tsc --noEmit",
+    "typecheck": "cf workers types && tsc --noEmit && tsc --noEmit -p tsconfig.decoy.json",
     "lint": "vinext lint",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",

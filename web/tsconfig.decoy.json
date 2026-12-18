@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "incremental": false, "types": ["node"], "lib": ["esnext"] },
+  "include": ["../decoy/src/**/*.ts"],
+  "exclude": ["node_modules"]
+}
