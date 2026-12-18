@@ -52,6 +52,9 @@ const OPTIONAL_SECRETS = [
   "MAZED_API_KEY",
   "MAZED_SHARED_SECRET",
   "FINDINGS_MCP_TOKEN",
+  // "Agents are welcome" check (DECISIONS S28): Olostep scrape API and the Apify API.
+  "OLOSTEP_API_KEY",
+  "APIFY_TOKEN",
 ] as const;
 
 /**
@@ -138,7 +141,7 @@ export default defineConfig((ctx) => {
         TARGET_HOST: bindings.text(TARGET_HOST),
         // Avalanche Fuji (D11). EURC has 6 decimals: parseUnits(x, 6), never parseEther.
         CHAIN_ID: bindings.text("43113"),
-        FUJI_RPC_URL: bindings.text("https://api.avax-test.network/ext/bc/C/rpc"),
+        FUJI_RPC_URL: bindings.text("https://avalanche-fuji-c-chain-rpc.publicnode.com"),
         EURC_ADDRESS: bindings.text("0x5E44db7996c682E92a960b65AC713a54AD815c6B"),
         // Filled after task 03 deploys the contracts (ask Gyuri first).
         // Deployed to Fuji 2026-12-18 (contracts/broadcast/Deploy.s.sol/43113/run-latest.json, DECISIONS S14).

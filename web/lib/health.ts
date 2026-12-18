@@ -6,6 +6,8 @@ import { avalancheFuji } from "viem/chains";
 import { configuredRoute, getGrok, grokModelId, type AiRoute } from "@/lib/ai/model";
 import { isRequiredSecret, secret, secretPresence } from "@/lib/env";
 import { startTrace } from "@/lib/obs/langfuse";
+import { apifyKeyCheck } from "@/lib/welcome/apify";
+import { olostepKeyCheck } from "@/lib/welcome/olostep";
 import { bountyVaultAbi } from "@/lib/chain/abi/bounty-vault";
 import { threatLedgerAbi } from "@/lib/chain/abi/threat-ledger";
 import { CHAIN_SIGNERS } from "@/lib/types";
@@ -293,11 +295,28 @@ async function daytonaCheck(): Promise<CheckResult> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Integrations without cost: Mazed Percept-1 (voice decoy over LiveKit, DECISIONS S10)
+// Integrations without cost: Mazed Percept-1 (voice decoy over LiveKit, DECISIONS S10) and the two
+// "agents are welcome" services, Olostep and Apify (DECISIONS S28). Key checks only: nothing is
+// scraped and no run is started here. One after another, so this group holds one outbound connection.
 // ---------------------------------------------------------------------------------------------
 
 export async function integrationChecks(): Promise<CheckResult[]> {
-  return [await mazedCheck()];
+  const mazed = await mazedCheck();
+  const olostep = await olostepCheck();
+  const apify = await apifyCheck();
+  return [mazed, olostep, apify];
+}
+
+async function olostepCheck(): Promise<CheckResult> {
+  const key = secret("OLOSTEP_API_KEY");
+  if (!key) return skipped("olostep", "Olostep scrape API", "integrations", "OLOSTEP_API_KEY not set.");
+  return timed("olostep", "Olostep scrape API", "integrations", () => olostepKeyCheck(key));
+}
+
+async function apifyCheck(): Promise<CheckResult> {
+  const key = secret("APIFY_TOKEN");
+  if (!key) return skipped("apify", "Apify API", "integrations", "APIFY_TOKEN not set.");
+  return timed("apify", "Apify API", "integrations", () => apifyKeyCheck(key));
 }
 
 /**

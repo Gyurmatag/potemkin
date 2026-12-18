@@ -27,6 +27,9 @@ export const OPTIONAL_SECRET_NAMES = [
   "MAZED_API_KEY",
   "MAZED_SHARED_SECRET",
   "FINDINGS_MCP_TOKEN",
+  // "Agents are welcome" check (DECISIONS S28): Olostep scrape API and the Apify API.
+  "OLOSTEP_API_KEY",
+  "APIFY_TOKEN",
 ] as const;
 
 export const SECRET_NAMES = [...REQUIRED_SECRET_NAMES, ...OPTIONAL_SECRET_NAMES] as const;

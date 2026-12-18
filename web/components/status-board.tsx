@@ -6,16 +6,17 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CheckRow } from "@/components/check-row";
 import { StatStrip } from "@/components/page-header";
+import { Panel } from "@/components/status-panel";
 import { formatClock } from "@/components/theater/format";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WelcomeCheck } from "@/components/welcome-check";
 import type { CheckResult } from "@/lib/health";
-import { cn } from "@/lib/utils";
 
 type StatusResponse = { ok: boolean; checkedAt: string; checks: CheckResult[]; secrets: CheckResult[] };
 type AiResponse = { configuredRoute: string; checkedAt: string; checks: CheckResult[] };
 
-export function StatusBoard({ signedIn, aiRoute }: { signedIn: boolean; aiRoute: string }) {
+export function StatusBoard({ signedIn, operator, aiRoute }: { signedIn: boolean; operator: boolean; aiRoute: string }) {
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [ai, setAi] = useState<AiResponse | null>(null);
@@ -109,6 +110,8 @@ export function StatusBoard({ signedIn, aiRoute }: { signedIn: boolean; aiRoute:
             {ai ? <CheckList checks={ai.checks} /> : aiLoading ? <RowsSkeleton count={3} /> : <p className="px-4 py-3 text-[0.8125rem] text-faint">Not tested yet.</p>}
           </Panel>
 
+          <WelcomeCheck signedIn={signedIn} operator={operator} />
+
           <Panel title="Secrets" description="Names only. Values never leave the Worker.">
             {status ? <CheckList checks={status.secrets} /> : <RowsSkeleton count={4} />}
           </Panel>
@@ -128,33 +131,6 @@ function countChecks(checks: CheckResult[]) {
     else bad += 1;
   }
   return { ok, bad, skipped };
-}
-
-function Panel({
-  title,
-  description,
-  action,
-  className,
-  children,
-}: {
-  title: string;
-  description?: React.ReactNode;
-  action?: React.ReactNode;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={cn("glass overflow-hidden rounded-lg", className)}>
-      <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-2.5">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="text-[0.875rem] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
-          {description ? <p className="text-[0.75rem] leading-[1.125rem] text-muted-foreground">{description}</p> : null}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 function CheckList({ checks }: { checks: CheckResult[] }) {
