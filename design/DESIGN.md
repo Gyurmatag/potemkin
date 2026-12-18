@@ -30,7 +30,8 @@ Két felület, két réteg.
 ### Tipográfia, forma, mozgás
 
 - **Betűk:** Inter (400, 500, 600) és JetBrains Mono (hash, IP hash, user-agent, kérésútvonal), `latin` és `latin-ext`.
-- **Formák:** kártya 16 px, input 12 px, pill gombok, finom árnyék keret helyett.
+- **Formák:** panel 12 px, chip és címke 4-6 px, input 8 px, finom árnyék keret helyett (a konzol sűrű műveleti felület, 2026-12-18).
+- **Vonalnyelv:** a folytonos vonal a valódi rendszer, a szaggatott vonal a homlokzat (falu, csali): `.real-line`, `.front`, `--front-line` az `app/tokens.css`-ben.
 - **Mozgás:** 150-220 ms. Az új kérés finoman úszik be az idővonalra, a `prefers-reduced-motion` beállítást tiszteletben tartjuk.
 
 ### Képernyők
