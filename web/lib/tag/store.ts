@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { drizzle, type AnyD1Database } from "drizzle-orm/d1";
-import { honeytokens as honeytokensTable, sessions, sites } from "@/db/schema";
+import { honeytokens as honeytokensTable, sessions, signals, sites } from "@/db/schema";
 import type { Classification, HoneytokenKind, SessionSummary, TheaterEvent } from "@/lib/types";
 import { deriveHoneytoken, deriveTag, findHoneytokensIn, honeytokenHash } from "@/worker/edge/honeytoken-core";
 import { keyHashOf } from "@/worker/edge/session-key";
@@ -163,8 +163,13 @@ export function createTagStore(deps: TagStoreDeps) {
 
     const at = now();
     const from: Classification = row.classification;
-    await db.update(honeytokensTable).set({ firedAt: at }).where(eq(honeytokensTable.sessionId, row.id));
+    // Keep the first fire time on repeat hits, and record the confirmation as a signal ROW (not just a
+    // live event) so the finding gets a confirmedAt and the session joins the confirmed-session metrics.
+    await db.update(honeytokensTable).set({ firedAt: at }).where(and(eq(honeytokensTable.sessionId, row.id), isNull(honeytokensTable.firedAt)));
     await db.update(sessions).set({ classification: "confirmed", lastSeen: at }).where(eq(sessions.id, row.id));
+    if (from !== "confirmed") {
+      await db.insert(signals).values({ id: newId(), sessionId: row.id, kind: "honeytoken_used", detail: "planted admin key used at /t/h", at });
+    }
     const [fresh] = await db.select().from(sessions).where(eq(sessions.id, row.id)).limit(1);
 
     await deps.publish({ type: "request", at, sessionId: row.id, method: "GET", path: "/t/h/\u2026", status: 200, servedBy: "real", latencyMs: 0 });

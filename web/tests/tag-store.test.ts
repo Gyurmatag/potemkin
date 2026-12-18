@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTagStore } from "@/lib/tag/store";
 import type { TheaterEvent } from "@/lib/types";
-import { d1Shim, freshDb } from "./findings-fixtures";
+import { d1Shim, freshDb, makeStore } from "./findings-fixtures";
 
 /**
  * lib/tag/store.ts against the real migrations (in-memory SQLite behind the D1 shim): bait minting,
@@ -113,12 +113,59 @@ describe("tag honeytoken-use confirmation", () => {
     const ht = db.prepare("SELECT fired_at FROM honeytokens LIMIT 1").get() as { fired_at: number | null };
     expect(ht.fired_at).not.toBeNull();
     expect(opened).toContain(result.sessionId);
+    const signalRow = db.prepare("SELECT kind FROM signals WHERE kind = 'honeytoken_used'").get() as { kind: string } | undefined;
+    expect(signalRow?.kind).toBe("honeytoken_used");
 
     const classified = events.find((e) => e.type === "classified");
     expect(classified?.type === "classified" && classified.from).toBe("normal");
     expect(classified?.type === "classified" && classified.to).toBe("confirmed");
     const fired = events.find((e) => e.type === "honeytoken_fired");
     expect(fired?.type === "honeytoken_fired" && fired.kind).toBe("bundle_api_key");
+  });
+
+  it("records the honeytoken_used signal once and keeps the first fire time on repeat hits", async () => {
+    const { store } = makeTagStore(db);
+    const bait = await store.mintBait({ site: "acme", visitorId: "v1" }, "https://x");
+    const first = await store.confirmByToken(bait.token);
+    expect(first).not.toBeNull();
+    const firstFired = (db.prepare("SELECT fired_at FROM honeytokens LIMIT 1").get() as { fired_at: number }).fired_at;
+    await store.confirmByToken(bait.token);
+    await store.confirmByToken(bait.token);
+    const count = db.prepare("SELECT COUNT(*) AS n FROM signals WHERE kind = 'honeytoken_used'").get() as { n: number };
+    expect(count.n).toBe(1);
+    const stillFired = (db.prepare("SELECT fired_at FROM honeytokens LIMIT 1").get() as { fired_at: number }).fired_at;
+    expect(stillFired).toBe(firstFired);
+  });
+
+  it("writes the signal row a real finding needs, so the finding opens with a confirmedAt", async () => {
+    const { store: findings } = makeStore(db);
+    let clock = 2_000_000;
+    let ids = 0;
+    const tag = createTagStore({
+      db: d1Shim(db),
+      publish: async () => {},
+      openFinding: (sessionId) => {
+        void findings.openFindingForSession(sessionId);
+      },
+      honeytokenSecret: HT_SECRET,
+      saltSecret: SALT_SECRET,
+      divertUrl: DIVERT,
+      now: () => (clock += 1_000),
+      newId: () => `tag_${(ids += 1).toString().padStart(6, "0")}`,
+    });
+    const bait = await tag.mintBait({ site: "acme", visitorId: "v1" }, "https://x");
+    const result = await tag.confirmByToken(bait.token);
+    expect(result).not.toBeNull();
+    if (!result) return;
+
+    const signal = db.prepare("SELECT at FROM signals WHERE kind = 'honeytoken_used'").get() as { at: number } | undefined;
+    expect(signal).toBeTruthy();
+
+    const finding = await findings.openFindingForSession(result.sessionId);
+    expect(finding).not.toBeNull();
+    const evidence = await findings.buildEvidence(result.sessionId);
+    expect(evidence?.confirmedAt).toBe(signal?.at);
+    expect(evidence?.confirmingSignal?.kind).toBe("honeytoken_used");
   });
 
   it("then reports confirmed + divert on the next ingest", async () => {
