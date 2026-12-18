@@ -1,8 +1,8 @@
 import { env, exports } from "cloudflare:workers";
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { privateKeyToAccount } from "viem/accounts";
-import { artifacts, calls, canaries, honeytokens, requests, sessions, signals } from "@/db/schema";
+import { artifacts, calls, canaries, chainEvents, honeytokens, requests, sessions, signals } from "@/db/schema";
 import { secret } from "@/lib/env";
 import type {
   AttackerRun,
@@ -26,6 +26,7 @@ import {
   type ConfirmedSessionRow,
 } from "@/components/theater/attacker-cost";
 import { decoyFromRow, decoyStatsQuery, runCostUsd, runSessionSelector, sumRunUsage, type DecoyRow } from "@/lib/attacker/runs";
+import { buildDemoLaunch, toDemoSession, type DemoChainEvent, type DemoLiveResponse } from "@/lib/demo/live";
 
 /**
  * Server-side readers behind the console APIs (GET /api/sessions, /api/sessions/[id], /api/metrics).
@@ -346,4 +347,46 @@ export async function readMetrics(now = Date.now()): Promise<MetricsResponse> {
     },
     sources,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Public demo feed (the latest REAL attacker run, sanitized — DECISIONS S23, Gyuri 2026-12-18 16:18)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * GET /api/demo/live: the latest real attacker run and its one D1 session, sanitized for a public,
+ * no-login page. Never a honeytoken value, an IP hash, a flag, a key or a canary secret (lib/demo/live.ts).
+ * It reads only the run's own session (by tag, else the demo session first seen while it ran), never a
+ * tenant's session.
+ */
+export async function readDemoLive(): Promise<DemoLiveResponse> {
+  const [run] = await theaterRuns(1);
+  const launch = buildDemoLaunch(run ?? null);
+  const selector = run ? runSessionSelector(run) : null;
+  if (!selector) return { launch, session: null };
+
+  const d = db();
+  const idRows =
+    selector.kind === "tag"
+      ? await d.select({ id: sessions.id }).from(sessions).where(eq(sessions.tag, selector.tag)).limit(1)
+      : await d
+          .select({ id: sessions.id })
+          .from(sessions)
+          .where(and(eq(sessions.demo, true), gte(sessions.firstSeen, selector.from), lte(sessions.firstSeen, selector.to)))
+          .orderBy(desc(sessions.firstSeen))
+          .limit(1);
+  const sessionId = idRows[0]?.id;
+  if (!sessionId) return { launch, session: null };
+
+  const detail = await readSessionDetail(sessionId);
+  if (!detail) return { launch, session: null };
+
+  const chainRows = await d
+    .select({ kind: chainEvents.kind, txHash: chainEvents.txHash, at: chainEvents.at })
+    .from(chainEvents)
+    .where(sql`json_extract(${chainEvents.payloadJson}, '$.sessionId') = ${sessionId}`)
+    .orderBy(asc(chainEvents.at));
+  const chain: DemoChainEvent[] = chainRows.map((r) => ({ kind: r.kind, txHash: r.txHash ?? null, at: r.at }));
+
+  return { launch, session: toDemoSession(detail, chain) };
 }
