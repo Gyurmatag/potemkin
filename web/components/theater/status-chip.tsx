@@ -46,7 +46,7 @@ export function StatusChip({
 }
 
 /**
- * A small tinted tag for any of the status meanings. `hot` is reserved for "generated now"; `real` is
+ * A small tinted tag for any of the status meanings. `hot` is reserved for "generated"; `real` is
  * the solid outline of the real system, `village` the dashed outline of the front.
  */
 export function Pill({

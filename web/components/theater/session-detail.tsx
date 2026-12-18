@@ -223,7 +223,7 @@ export function SessionDetail({ sessionId, langfuseUrl }: { sessionId: string; l
                     <span className="truncate font-mono text-xs text-ink" title={artifact.path}>
                       {artifact.path}
                     </span>
-                    {artifact.generated ? <Pill tone="hot">generated now</Pill> : <Pill tone="village">seeded</Pill>}
+                    {artifact.generated ? <Pill tone="hot">generated</Pill> : <Pill tone="village">seeded</Pill>}
                     <span className="truncate font-mono text-[0.6875rem] text-faint">{artifact.contentType}</span>
                     <span className="font-mono text-[0.6875rem] text-faint tabular-nums">
                       {formatCount(artifact.outputTokens)} tok · {formatClock(artifact.createdAt)}

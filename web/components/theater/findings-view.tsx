@@ -425,7 +425,7 @@ function FindingPanel({ finding, onChanged }: { finding: FindingDetail; onChange
                 </span>
                 <span className={cn("text-right font-mono text-[0.75rem] tabular-nums", request.status >= 400 ? "text-warn" : "text-muted-foreground")}>{request.status}</span>
                 <Pill tone={request.servedBy === "real" ? "real" : request.servedBy === "village" ? "village" : "hot"}>
-                  {request.servedBy === "generated" ? "generated now" : request.servedBy}
+                  {request.servedBy === "generated" ? "generated" : request.servedBy}
                 </Pill>
                 <span className="w-[5.5rem] text-[0.6875rem] text-faint">{request.afterConfirmation ? "after confirm" : ""}</span>
               </li>

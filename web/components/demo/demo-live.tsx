@@ -249,7 +249,7 @@ function kindLabel(kind: string): string {
 
 function ServedBy({ value }: { value: "real" | "village" | "generated" }) {
   if (value === "village") return <span className="rounded-[5px] border border-dashed border-decoy px-1.5 text-[0.6875rem] font-semibold text-decoy">village</span>;
-  if (value === "generated") return <span className="rounded-[5px] bg-decoy-hot-tint px-1.5 text-[0.6875rem] font-semibold text-decoy-hot">generated now</span>;
+  if (value === "generated") return <span className="rounded-[5px] bg-decoy-hot-tint px-1.5 text-[0.6875rem] font-semibold text-decoy-hot">generated</span>;
   return <span className="rounded-[5px] border border-line px-1.5 text-[0.6875rem] font-semibold text-ink-2">real</span>;
 }
 

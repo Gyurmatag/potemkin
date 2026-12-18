@@ -338,7 +338,7 @@ type KeeperRun = {
   apiKey: string | null;
 };
 
-/** Stores the artifact in the Session DO and tells the Theater ("generated now"). */
+/** Stores the artifact in the Session DO and tells the Theater ("generated"). */
 async function storeArtifact(artifact: GeneratedArtifact): Promise<GeneratedArtifact> {
   await exports.Session.getByName(artifact.sessionId).putArtifact(artifact);
   waitUntil(

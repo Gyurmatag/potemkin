@@ -6,7 +6,7 @@
  * One colour = one meaning, everywhere, never decoration:
  *   ok    real system untouched / normal traffic       warn   suspect
  *   bad   confirmed attacker / canary fired            decoy  inside the village (the facade)
- *   decoy-hot  only "generated now"                    chain  on-chain event (Snowtrace)
+ *   decoy-hot  only "generated"                    chain  on-chain event (Snowtrace)
  *   brand Potemkin itself: navigation, the primary action, focus (near-black, not a hue)
  * Each status has a tint (~8% alpha, chip and row backgrounds) and a glow (used sparingly).
  *

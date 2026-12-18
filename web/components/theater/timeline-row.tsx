@@ -30,7 +30,7 @@ function ServedPill({ servedBy }: { servedBy: ServedBy }) {
       tone={servedBy === "real" ? "real" : servedBy === "village" ? "village" : "hot"}
       title={servedBy === "real" ? "Served by the real app" : servedBy === "village" ? "Served by the village (Daytona sandbox)" : "Written by the village keeper (Grok)"}
     >
-      {servedBy === "generated" ? "generated now" : SERVED_LABEL[servedBy]}
+      {servedBy === "generated" ? "generated" : SERVED_LABEL[servedBy]}
     </Pill>
   );
 }
@@ -191,7 +191,7 @@ export function TimelineRow({ item }: { item: TimelineItem }) {
               <Sparkles className={item.generated ? "text-decoy-hot" : "text-decoy"} />
             </Glyph>
             <span className="min-w-0 flex-1 font-mono text-[0.8125rem] break-all text-ink">{item.path}</span>
-            {item.generated ? <Pill tone="hot">generated now</Pill> : <Pill tone="village">seeded</Pill>}
+            {item.generated ? <Pill tone="hot">generated</Pill> : <Pill tone="village">seeded</Pill>}
           </p>
           <Detail>
             {item.generated ? "Written by the village keeper (Grok)" : "Seeded decoy content"}
