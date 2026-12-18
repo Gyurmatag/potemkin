@@ -23,6 +23,18 @@ export function filterSessions(sessions: readonly SessionRow[], filter: SessionF
   return sessions.slice();
 }
 
+/** Our own attacker's sessions (X-Potemkin-Demo: 1, the sessions API's `demo` flag). */
+export const DEMO_FILTERS = ["all", "hide", "only"] as const;
+export type DemoFilter = (typeof DEMO_FILTERS)[number];
+export const DEMO_FILTER_LABELS: Record<DemoFilter, string> = { all: "Show our attacker", hide: "Hide our attacker", only: "Only our attacker" };
+
+export function filterDemo(sessions: readonly SessionRow[], filter: DemoFilter): SessionRow[] {
+  // A row without the flag (an older stream event) counts as not ours, so "hide" never drops a visitor.
+  if (filter === "hide") return sessions.filter((session) => session.demo !== true);
+  if (filter === "only") return sessions.filter((session) => session.demo === true);
+  return sessions.slice();
+}
+
 /**
  * The live session list: newest activity first, one divided row per session, new rows cross in
  * (globals.css .enter-row; reduced motion keeps only the fade). Each row is a toggle button.

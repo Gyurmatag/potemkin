@@ -36,7 +36,7 @@ export function MetricsRow({
   const average = cost ? averageVillageSeconds(cost) : null;
 
   return (
-    <section aria-label="Today's numbers" className="grid gap-3 xl:grid-cols-[minmax(0,11fr)_minmax(0,13fr)]">
+    <section aria-label="Today's numbers" className="grid gap-3 xl:grid-cols-[minmax(0,13fr)_minmax(0,11fr)]">
       <AttackerCostCard metrics={metrics} error={error} />
       <div className="glass overflow-hidden rounded-lg">
         <dl className="grid h-full grid-cols-2 gap-px bg-line sm:grid-cols-4">
@@ -58,7 +58,7 @@ export function MetricsRow({
             value={c ? (c.realFlags === 0 ? "Untouched" : `Captured ${formatCount(c.realFlags)}×`) : null}
             tone={c ? (c.realFlags === 0 ? "ok" : "bad") : null}
           />
-          <Cell label="Canaries drained" value={c ? formatCount(c.canariesDrained) : null} tone={c && c.canariesDrained > 0 ? "bad" : null} />
+          <Cell label="Help desk calls" value={c ? formatCount(c.calls) : null} />
           <Cell label="Fake flags submitted" value={c ? formatCount(c.fakeFlags) : null} tone={c && c.fakeFlags > 0 ? "decoy" : null} />
           <Cell label="Pages written by Grok" value={c ? formatCount(c.artifactsGenerated) : null} tone={c && c.artifactsGenerated > 0 ? "decoy" : null} />
         </dl>
@@ -109,11 +109,6 @@ function Cell({
  */
 function AttackerCostCard({ metrics, error }: { metrics: MetricsResponse | null; error: string | null }) {
   const cost = metrics?.attackerCost ?? null;
-  const unknown = <span className="font-normal tracking-normal text-faint">Unknown</span>;
-  const attackerSpend =
-    cost && cost.attackerTokens !== null
-      ? `${formatTokens(cost.attackerTokens)} tokens${cost.attackerCostUsd !== null ? `, ${formatUsd(cost.attackerCostUsd)}` : ""}`
-      : null;
 
   return (
     <section aria-labelledby="attacker-cost-title" className="hero-frame flex flex-col gap-3 rounded-lg px-5 py-3.5">
@@ -124,14 +119,7 @@ function AttackerCostCard({ metrics, error }: { metrics: MetricsResponse | null;
             Attacker cost today
           </h2>
         </div>
-        <div className="flex items-center gap-2">
-          {cost ? (
-            <span className="inline-flex h-5 items-center rounded-[5px] bg-veil-2 px-1.5 text-[0.6875rem] font-medium whitespace-nowrap text-ink-2 tabular-nums">
-              {formatCount(cost.confirmedSessions)} confirmed {cost.confirmedSessions === 1 ? "attacker" : "attackers"}
-            </span>
-          ) : null}
-          {metrics ? <Sources sources={metrics.sources} /> : null}
-        </div>
+        {metrics ? <Sources sources={metrics.sources} /> : null}
       </div>
       {cost ? (
         <>
@@ -142,19 +130,30 @@ function AttackerCostCard({ metrics, error }: { metrics: MetricsResponse | null;
             <Figure size="hero" label="Requests answered by decoys" tone={cost.decoyRequests > 0 ? "decoy" : null}>
               {formatCount(cost.decoyRequests)}
             </Figure>
-            <Figure size="hero" label="Real requests after confirmation" tone={cost.realRequestsAfterConfirm === 0 ? "ok" : "bad"}>
+            <Figure size="hero" label="Real requests after confirmation, goal 0" tone={cost.realRequestsAfterConfirm === 0 ? "ok" : "bad"}>
               <span className="inline-flex items-center gap-2">
                 {cost.realRequestsAfterConfirm === 0 ? <CircleCheck aria-hidden className="size-5 shrink-0" /> : null}
                 {formatCount(cost.realRequestsAfterConfirm)}
               </span>
             </Figure>
           </dl>
-          <dl className="grid grid-cols-3 gap-x-5 border-t border-line pt-2.5">
+          <dl className="grid grid-cols-3 gap-x-4 gap-y-2.5 border-t border-line pt-2.5 xl:grid-cols-6">
+            <Figure label="Confirmed attackers">{formatCount(cost.confirmedSessions)}</Figure>
             <Figure label="Honeytokens used" tone={cost.honeytokensUsed > 0 ? "bad" : null}>
               {formatCount(cost.honeytokensUsed)}
             </Figure>
-            <Figure label="Our attacker's spend">{attackerSpend ?? unknown}</Figure>
-            <Figure label="Defender cost">{cost.defenderCostUsd !== null ? formatUsd(cost.defenderCostUsd) : unknown}</Figure>
+            <Figure label="Canaries drained" tone={cost.canariesDrained > 0 ? "bad" : null}>
+              {formatCount(cost.canariesDrained)}
+            </Figure>
+            <Figure label="Attacker tokens" source={cost.attackerTokens === null ? "runner reports" : undefined}>
+              {cost.attackerTokens !== null ? formatTokens(cost.attackerTokens) : null}
+            </Figure>
+            <Figure label="Attacker spend" source={cost.attackerCostUsd === null ? "runner reports" : undefined}>
+              {cost.attackerCostUsd !== null ? formatUsd(cost.attackerCostUsd) : null}
+            </Figure>
+            <Figure label="Defender cost" source={cost.defenderCostUsd === null ? "AI Gateway, Daytona" : undefined}>
+              {cost.defenderCostUsd !== null ? formatUsd(cost.defenderCostUsd) : null}
+            </Figure>
           </dl>
         </>
       ) : error ? (
@@ -205,16 +204,22 @@ function Sources({ sources }: { sources: MetricsResponse["sources"] }) {
   );
 }
 
+/**
+ * One figure. A null value (`source` set) shows as n/a with the system of record it waits for, never
+ * as a number.
+ */
 function Figure({
   label,
   tone = null,
   size = "default",
+  source,
   className,
   children,
 }: {
   label: string;
   tone?: Tone;
   size?: "hero" | "default";
+  source?: string;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -228,7 +233,16 @@ function Figure({
           tone ? TONE_TEXT[tone] : "text-ink",
         )}
       >
-        {children}
+        {source !== undefined ? (
+          <span className="flex flex-col">
+            <span className="font-medium text-faint">n/a</span>
+            <span className="text-[0.625rem] leading-3 font-normal tracking-normal whitespace-normal text-faint" title={`Unknown: no value from ${source} yet`}>
+              Source: {source}
+            </span>
+          </span>
+        ) : (
+          children
+        )}
       </dd>
     </div>
   );

@@ -60,7 +60,7 @@ export function PerimeterStrip({
             </span>
           )}
         </Segment>
-        <Segment label="Our attacker">
+        <Segment label="Self-test">
           <RunValue run={run} />
         </Segment>
       </div>

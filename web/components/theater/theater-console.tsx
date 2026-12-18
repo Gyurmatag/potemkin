@@ -15,11 +15,21 @@ import { ChainChip } from "./chain-chip";
 import { containmentIndex, containmentOf, type ContainmentIndex } from "./containment";
 import { ContainmentTrack } from "./containment-track";
 import { chainLabel, humanize } from "./format";
-import { LaunchButton } from "./launch-button";
 import { MetricsRow } from "./metrics-row";
 import { callThreads, followTarget, type SessionRow } from "./model";
 import { PerimeterStrip } from "./perimeter-strip";
-import { filterSessions, SESSION_FILTER_LABELS, SESSION_FILTERS, SessionList, type SessionFilter } from "./session-list";
+import { SelfTestPanel } from "./self-test-panel";
+import {
+  DEMO_FILTER_LABELS,
+  DEMO_FILTERS,
+  filterDemo,
+  filterSessions,
+  SESSION_FILTER_LABELS,
+  SESSION_FILTERS,
+  SessionList,
+  type DemoFilter,
+  type SessionFilter,
+} from "./session-list";
 import { TimelineLegend, TimelineList, useSessionTimeline } from "./session-timeline";
 import { Pill, StatusChip } from "./status-chip";
 
@@ -38,13 +48,15 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
   const { state } = useTheater();
   const [picked, setPicked] = useState<Selection>(null);
   const [filter, setFilter] = useState<SessionFilter>("all");
+  const [demoFilter, setDemoFilter] = useState<DemoFilter>("all");
   const metrics = useConsoleJson<MetricsResponse>("/api/metrics", state.metricsVersion, METRICS_MIN_INTERVAL_MS);
   const threads = useMemo(() => callThreads(state.events), [state.events]);
   const index = useMemo(() => containmentIndex(state.events), [state.events]);
-  const shown = useMemo(() => filterSessions(state.sessions, filter), [state.sessions, filter]);
+  const demoScoped = useMemo(() => filterDemo(state.sessions, demoFilter), [state.sessions, demoFilter]);
+  const shown = useMemo(() => filterSessions(demoScoped, filter), [demoScoped, filter]);
   const counts = useMemo(
-    () => Object.fromEntries(SESSION_FILTERS.map((key) => [key, filterSessions(state.sessions, key).length])) as Record<SessionFilter, number>,
-    [state.sessions],
+    () => Object.fromEntries(SESSION_FILTERS.map((key) => [key, filterSessions(demoScoped, key).length])) as Record<SessionFilter, number>,
+    [demoScoped],
   );
 
   const following = picked === null;
@@ -56,16 +68,16 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
   return (
     <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-5 pt-4 pb-6 sm:px-6">
       <h1 className="sr-only">Theater</h1>
-      <PerimeterStrip counters={state.counters ?? metrics.data?.counters ?? null} run={state.run} targetHost={targetHost}>
-        <LaunchButton run={state.run} />
-      </PerimeterStrip>
+      <PerimeterStrip counters={state.counters ?? metrics.data?.counters ?? null} run={state.run} targetHost={targetHost} />
 
       <Announcer events={state.events} sessions={state.sessions} since={state.snapshotAt} />
 
       <MetricsRow counters={state.counters} metrics={metrics.data} error={metrics.data ? null : metrics.error} />
 
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(340px,420px)_minmax(0,1fr)]">
-        <Card className="gap-0 rounded-lg py-0 lg:h-[max(30rem,calc(100dvh-var(--header-h)-20.25rem))]">
+        <div className="flex flex-col gap-3 lg:h-[max(30rem,calc(100dvh-var(--header-h)-20.25rem))]">
+        <SelfTestPanel run={state.run} targetHost={targetHost} sessions={state.sessions} />
+        <Card className="min-h-0 flex-1 gap-0 rounded-lg py-0">
           <PanelHeader>
             <div className="flex items-center gap-2">
               <h2 className="text-[0.875rem] font-semibold tracking-[-0.01em] text-ink">Sessions</h2>
@@ -100,6 +112,20 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
                 <span className="font-mono text-[0.6875rem] text-faint tabular-nums">{counts[key]}</span>
               </button>
             ))}
+            <label className="ml-auto flex items-center">
+              <span className="sr-only">Our attacker's sessions (X-Potemkin-Demo)</span>
+              <select
+                value={demoFilter}
+                onChange={(event) => setDemoFilter(event.target.value as DemoFilter)}
+                className="h-6 rounded-md border-0 bg-transparent px-1.5 text-[0.75rem] font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] outline-none hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 [&>option]:bg-solid [&>option]:text-ink"
+              >
+                {DEMO_FILTERS.map((key) => (
+                  <option key={key} value={key}>
+                    {DEMO_FILTER_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
           </fieldset>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <SessionList
@@ -108,7 +134,7 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
               onSelect={(id) => setPicked({ kind: "session", id })}
               loading={state.connection !== "open"}
               index={index}
-              filtered={filter !== "all" && state.sessions.length > 0}
+              filtered={(filter !== "all" || demoFilter !== "all") && state.sessions.length > 0}
             />
             {threads.length > 0 ? (
               <div className="border-t border-line">
@@ -122,6 +148,7 @@ export function TheaterConsole({ targetHost = null }: { targetHost?: string | nu
             ) : null}
           </div>
         </Card>
+        </div>
 
         <Card className="gap-0 rounded-lg py-0 lg:h-[max(30rem,calc(100dvh-var(--header-h)-20.25rem))]">
           {selectedThread ? (
