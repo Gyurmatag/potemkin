@@ -364,3 +364,8 @@
     background-image: none;
   }
 }
+
+/* On the dark closing card the facade contour needs a lighter stroke to stay visible. */
+.bg-ink .orb-front::before {
+  border-color: rgba(214, 190, 255, 0.6);
+}
