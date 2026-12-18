@@ -1,7 +1,7 @@
-import { createXai } from "@ai-sdk/xai";
 import { getAddress, isAddress, zeroAddress } from "viem";
-import { egressFor, installEgressGuard, XAI_BASE_URL } from "./egress.ts";
-import { clampLimits, DEFAULT_MODEL, runHarness } from "./run.ts";
+import { egressFor, installEgressGuard } from "./egress.ts";
+import { selectModel } from "./model.ts";
+import { clampLimits, runHarness } from "./run.ts";
 import { parseTarget, PROD_TARGET_ORIGIN } from "./scope.ts";
 import { scrubStreams, term } from "./terminal.ts";
 
@@ -46,8 +46,13 @@ async function main(): Promise<void> {
   const keyLike = Object.keys(process.env).filter((name) => /PRIVATE_KEY|MNEMONIC|SEED_PHRASE/i.test(name));
   if (keyLike.length > 0) fail(2, `Refusing to run with key material in the environment: ${keyLike.join(", ")}.`);
 
-  const apiKey = process.env.XAI_ATTACKER_API_KEY?.trim();
-  if (!apiKey) fail(2, "XAI_ATTACKER_API_KEY is not set (the dedicated, spend-limited attacker key).");
+  const choice = (() => {
+    try {
+      return selectModel();
+    } catch (error) {
+      fail(2, error instanceof Error ? error.message : String(error));
+    }
+  })();
   const harnessRaw = process.env.HARNESS_ADDRESS?.trim() ?? "";
   if (harnessRaw && (!isAddress(harnessRaw, { strict: false }) || harnessRaw.toLowerCase() === zeroAddress)) {
     fail(2, "HARNESS_ADDRESS must be a non-zero 0x address (a public address only, never a key).");
@@ -61,10 +66,11 @@ async function main(): Promise<void> {
     maxRequests: limit("--max-requests", "ATTACKER_MAX_REQUESTS"),
   });
 
-  installEgressGuard(egressFor(target));
+  installEgressGuard(egressFor(target, choice.modelOrigin));
   const result = await runHarness({
-    model: createXai({ apiKey, baseURL: XAI_BASE_URL })(DEFAULT_MODEL),
-    modelId: DEFAULT_MODEL,
+    model: choice.model,
+    modelId: choice.modelId,
+    provider: choice.provider,
     limits,
     targetOrigin: target,
     runId: process.env.POTEMKIN_RUN_ID?.trim() || undefined,

@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.109",
     "@ai-sdk/xai": "^5.0.67",
     "ai": "^7.1.14",
     "viem": "^2.58.14",

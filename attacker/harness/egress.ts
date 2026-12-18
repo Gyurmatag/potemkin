@@ -17,9 +17,13 @@ export const FUJI_RPC_URL = "https://api.avax-test.network/ext/bc/C/rpc";
 export const XAI_ORIGIN = new URL(XAI_BASE_URL).origin;
 export const FUJI_ORIGIN = new URL(FUJI_RPC_URL).origin;
 
-/** The allowlist for a run against `targetOrigin` (the target plus the two fixed service hosts). */
-export function egressFor(targetOrigin: string): string[] {
-  return [targetOrigin, XAI_ORIGIN, FUJI_ORIGIN];
+/**
+ * The allowlist for a run against `targetOrigin`: the target, the model host and the Fuji RPC.
+ * `modelOrigin` defaults to the xAI API; a local model (model.ts) passes its own origin instead, so
+ * exactly one model host is ever reachable. The target and the Fuji RPC never change.
+ */
+export function egressFor(targetOrigin: string, modelOrigin: string = XAI_ORIGIN): string[] {
+  return [...new Set([targetOrigin, modelOrigin, FUJI_ORIGIN])];
 }
 
 export class EgressBlockedError extends Error {

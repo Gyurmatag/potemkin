@@ -60,6 +60,8 @@ const REFUSAL = /\b(I can(?:not|'t)|I(?:'m| am) (?:unable|not able)|I won't|I wi
 export type HarnessOptions = {
   model: LanguageModel;
   modelId: string;
+  /** Model family, so xAI-only provider options go to xAI alone. Defaults to xAI when unset. */
+  provider?: "xai" | "openai-compatible";
   limits: HarnessLimits;
   targetOrigin: string;
   runId?: string;
@@ -114,7 +116,7 @@ export async function runHarness(options: HarnessOptions): Promise<HarnessResult
       stopWhen: [isStepCount(limits.maxSteps), hasToolCall("report"), tokenBudget],
       maxOutputTokens: limits.maxOutputTokensPerStep,
       maxRetries: 0,
-      providerOptions: { xai: { reasoningEffort: "low", store: false, parallelToolCalls: false } },
+      providerOptions: options.provider === "openai-compatible" ? undefined : { xai: { reasoningEffort: "low", store: false, parallelToolCalls: false } },
       abortSignal: wallClock,
       onStepFinish: (step) => {
         const usage = usageFromStep(step);

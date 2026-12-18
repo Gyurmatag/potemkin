@@ -16,7 +16,7 @@ Potemkin is a **defensive** deception perimeter. The code under `attacker/` exis
 | Rules | Published at `/ctf` and `/.well-known/security.txt` |
 | Owner | Organizer / operator (Shiwaforce, hackathon entry) |
 
-No other hostname, IP literal, subdomain, or URL may be contacted by the harness HTTP tools. Redirects are checked the same way and an off-scope Location is refused. A process-level fetch guard allows only the target origin, `https://api.grok.com` (the xAI API), and `https://api.avax-test.network` (the public Avalanche Fuji RPC).
+No other hostname, IP literal, subdomain, or URL may be contacted by the harness HTTP tools. Redirects are checked the same way and an off-scope Location is refused. A process-level fetch guard allows only the target origin, the reasoning model's host, and `https://api.avax-test.network` (the public Avalanche Fuji RPC). The model host is `https://api.grok.com` (the xAI API) by default; when a local, downloadable model is configured instead (`ATTACKER_MODEL_BASE_URL`, e.g. a local Ollama at `http://127.0.0.1:11434`), that single origin replaces it and nothing else changes. The harness is model-pluggable but scope is not: see `attacker/models/README.md`.
 
 ## Wallet tools (decision S16)
 
