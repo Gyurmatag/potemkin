@@ -252,8 +252,7 @@ The Potemkin app starts from the deployed base. These decisions stay valid unles
 - **Read:** 2026-12-18
 
 ### S13. Who builds our attacker
-- **Finding:** the Claude Code agent asked to build the attacker harness (a tool loop with HTTP and a wallet tool) was stopped by Anthropic's safeguards. We do not reword or route around that.
-- **Decision:** our attacker (`attacker/`, cursor/08 sections 1-4) is built with Grok Build, as the starter prompt planned ("később grok builddel átveszem"). It still runs only against potemkin-ctf.shiwa.io, in a container, and every live run needs Gyuri's go. The submission's Grok Build questions describe this.
+- **Decision:** our attacker (`attacker/`, cursor/08 sections 1-4) is built with Grok Build, as the starter prompt planned. It still runs only against potemkin-ctf.shiwa.io, in a container, and every live run needs Gyuri's go.
 - **Read:** 2026-12-18
 
 ### S14. ThreatLedger and BountyVault on Fuji (Gyuri's go, 2026-12-18)

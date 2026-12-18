@@ -29,7 +29,6 @@
     "browser": true
   },
   "ignorePatterns": [
-    ".claude/**",
     ".cursor/**",
     "components/ui/**",
     ".cloudflare/**",

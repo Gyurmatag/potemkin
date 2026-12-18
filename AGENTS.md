@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for coding agents that work on Potemkin. Grok Build loads this file automatically. Structure and rules follow the Shiwaforce Claude Code kit as used in the MKIK repo (`~/Desktop/mkik/gptrees-esg-asszisztens/AGENTS.md`), the reference implementation for patterns.
+Instructions for coding agents that work on Potemkin. Grok Build loads this file automatically. Structure and rules follow the Shiwaforce agent kit as used in the MKIK repo (`~/Desktop/mkik/gptrees-esg-asszisztens/AGENTS.md`), the reference implementation for patterns.
 
 ## Project overview
 

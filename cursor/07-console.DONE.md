@@ -63,7 +63,7 @@
 4. `lib/types.ts` `TheaterEvent` `chain`: add `sessionId: string | null`. Today a chain event is matched to a session when its `detail` names the session's canary, the attacker address from its canary event, or its tag.
 5. Attacker spend: `RunStateUpdate.usage` has no store. Persist it (for example a `runs` table, or the Theater `launches` row) and I fill `attackerTokens` / `attackerCostUsd` from it; until then the tile says "Unknown".
 6. Task 05: `Theater.snapshot()` should include the active sessions; the console also reads `/api/sessions` once on connect, so it works either way. Set `langfuse.session.id` to the Potemkin session id on the traces so the session page's Langfuse link lands.
-7. `vitest.config.ts`: add `oxc: { jsx: { runtime: "automatic" } }` (tsconfig has `jsx: preserve`, so Vitest cannot import `.tsx`). Then the render smoke test at `/private/tmp/claude-502/s/655100465005/scratchpad/console-render.test.ts` can move to `web/tests/console-render.test.ts`.
+7. `vitest.config.ts`: add `oxc: { jsx: { runtime: "automatic" } }` (tsconfig has `jsx: preserve`, so Vitest cannot import `.tsx`). The render smoke test is `web/tests/console-render.test.ts` (done).
 8. `lib/site.ts` `navigation` (Home, Status) is no longer used by the header; remove it or change it to Theater, Ledger, Status.
 
 ## Click-through for the main agent

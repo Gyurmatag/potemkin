@@ -30,4 +30,7 @@ brief/backup/
 attacker/runs/
 .DS_Store
 *.log
-.claude/worktrees/
+
+# voice (Python, uv)
+voice/.venv/
+__pycache__/

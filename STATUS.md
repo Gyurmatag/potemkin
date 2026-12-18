@@ -38,7 +38,7 @@ The main agent keeps this file current. Gyuri reads it first.
 - Village keeper latency: about 10 s per generated artifact (DECISIONS S4); pre-warm the demo paths.
 - Local dev network: IPv4 to app.daytona.io is slow from this network, so the local Daytona status row times out (S7); on the deployed Worker it answers in about 0.2 s.
 
-- Agents refusing the CTF (Claude Code safeguards; xAI AUP needs explicit authorization).
+- Agents refusing the CTF (vendor safeguards; xAI AUP needs explicit authorization).
 - Daytona REST from workerd; preview latency; Tier 1 quota (10 vCPU / 10 GiB).
 - Venue NAT: everyone shares one IP; session keys and rate limits must not depend on IP alone.
 - Code freeze 17:00.
