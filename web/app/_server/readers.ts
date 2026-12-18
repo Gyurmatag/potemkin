@@ -5,6 +5,8 @@ import { privateKeyToAccount } from "viem/accounts";
 import { artifacts, calls, canaries, honeytokens, requests, sessions, signals } from "@/db/schema";
 import { secret } from "@/lib/env";
 import type {
+  AttackerRun,
+  AttackerRunRecord,
   CanaryInfo,
   Counters,
   HoneytokenKind,
@@ -23,7 +25,7 @@ import {
   utcDay,
   type ConfirmedSessionRow,
 } from "@/components/theater/attacker-cost";
-import { ATTACKER_USAGE_CACHE_KEY, type CachedAttackerUsage } from "@/lib/attacker/usage-cache";
+import { decoyFromRow, decoyStatsQuery, runCostUsd, runSessionSelector, sumRunUsage, type DecoyRow } from "@/lib/attacker/runs";
 
 /**
  * Server-side readers behind the console APIs (GET /api/sessions, /api/sessions/[id], /api/metrics).
@@ -211,7 +213,8 @@ async function confirmedRows(since: number): Promise<ConfirmedSessionRow[]> {
   const rows = await db().all<{
     session_id: string;
     confirmed_at: number;
-    last_request_at: number | null;
+    village_from: number | null;
+    village_to: number | null;
     decoy: number | null;
     real_after: number | null;
   }>(sql`
@@ -226,7 +229,8 @@ async function confirmedRows(since: number): Promise<ConfirmedSessionRow[]> {
     SELECT
       c.id AS session_id,
       c.confirmed_at AS confirmed_at,
-      MAX(CASE WHEN r.at >= c.confirmed_at THEN r.at END) AS last_request_at,
+      MIN(CASE WHEN r.at >= c.confirmed_at AND r.served_by IN ('village', 'generated') THEN r.at END) AS village_from,
+      MAX(CASE WHEN r.at >= c.confirmed_at AND r.served_by IN ('village', 'generated') THEN r.at END) AS village_to,
       SUM(CASE WHEN r.at >= c.confirmed_at AND r.served_by IN ('village', 'generated') THEN 1 ELSE 0 END) AS decoy,
       SUM(CASE WHEN r.at > c.confirmed_at AND r.served_by = 'real' THEN 1 ELSE 0 END) AS real_after
     FROM c LEFT JOIN requests r ON r.session_id = c.id
@@ -235,7 +239,8 @@ async function confirmedRows(since: number): Promise<ConfirmedSessionRow[]> {
   return rows.map((row) => ({
     sessionId: row.session_id,
     confirmedAt: toCount(row.confirmed_at),
-    lastRequestAt: row.last_request_at === null ? null : toCount(row.last_request_at),
+    villageFrom: row.village_from == null ? null : toCount(row.village_from),
+    villageTo: row.village_to == null ? null : toCount(row.village_to),
     decoyRequests: toCount(row.decoy),
     realRequestsAfterConfirm: toCount(row.real_after),
   }));
@@ -259,6 +264,37 @@ async function dailyTotals(since: number) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Our attacker's runs (Theater launches + D1 sessions)
+// ---------------------------------------------------------------------------------------------
+
+export const ATTACKER_RUNS_LIMIT = 50;
+const ATTACKER_RUNS_WITH_DECOY = 20;
+
+async function theaterRuns(limit: number): Promise<AttackerRunRecord[]> {
+  return withTimeout(exports.Theater.getByName("main").attackerRuns(limit), THEATER_TIMEOUT_MS, "Theater attacker runs");
+}
+
+/** GET /api/attacker/runs: each run's xAI usage plus its requests and time in the village from D1. */
+export async function readAttackerRuns(limit = ATTACKER_RUNS_WITH_DECOY): Promise<AttackerRun[]> {
+  const runs = await theaterRuns(Math.min(limit, ATTACKER_RUNS_WITH_DECOY));
+  const out: AttackerRun[] = [];
+  // Sequential on purpose: a bounded number of small D1 reads, no fan-out.
+  for (const run of runs) {
+    const selector = runSessionSelector(run);
+    let decoy: AttackerRun["decoy"] = null;
+    if (selector) {
+      const query = decoyStatsQuery(selector);
+      const row = await env.DB.prepare(query.text)
+        .bind(...query.params)
+        .first<DecoyRow>();
+      decoy = decoyFromRow(selector.kind, row);
+    }
+    out.push({ ...run, costUsd: runCostUsd(run), decoy });
+  }
+  return out;
+}
+
 export async function readMetrics(now = Date.now()): Promise<MetricsResponse> {
   const sources: MetricsResponse["sources"] = [];
 
@@ -278,31 +314,16 @@ export async function readMetrics(now = Date.now()): Promise<MetricsResponse> {
   const [confirmed, totals] = await Promise.all([confirmedRows(since), dailyTotals(since)]);
   sources.push({ name: "D1", ok: true });
 
+  // Our attacker's tokens and billed cost: the runs that finished today, as the xAI API reported them.
   let attackerUsage: { tokens: number; costUsd: number | null } | null = null;
   let attackerUsageOk = false;
   try {
-    const cached = await withTimeout(
-      exports.Theater.getByName("main").readCache(ATTACKER_USAGE_CACHE_KEY, 30 * 24 * 60 * 60_000),
-      THEATER_TIMEOUT_MS,
-      "attacker usage cache",
-    );
-    if (cached && typeof cached === "object" && "inputTokens" in cached && "outputTokens" in cached) {
-      const usage = cached as CachedAttackerUsage;
-      attackerUsage = {
-        tokens: Math.max(0, usage.inputTokens) + Math.max(0, usage.outputTokens),
-        costUsd: usage.costUsd ?? null,
-      };
-      attackerUsageOk = true;
-    }
+    attackerUsage = sumRunUsage(await theaterRuns(ATTACKER_RUNS_LIMIT), since);
+    attackerUsageOk = true;
   } catch (error) {
-    console.warn(
-      JSON.stringify({
-        msg: "metrics: attacker usage cache failed",
-        error: error instanceof Error ? error.name : "error",
-      }),
-    );
+    console.warn(JSON.stringify({ msg: "metrics: attacker runs failed", error: error instanceof Error ? error.name : "error" }));
   }
-  sources.push({ name: "Attacker usage (runner reports)", ok: attackerUsageOk });
+  sources.push({ name: "Attacker usage (xAI API, per run)", ok: attackerUsageOk });
   sources.push({ name: "Defender cost (AI Gateway, Daytona)", ok: false });
   // D1 artifacts keep output tokens only; input tokens are not stored there.
   sources.push({ name: "Generation input tokens", ok: false });

@@ -70,6 +70,8 @@ export type RequestMeta = {
   bodySnippet: string | null;
   /** `X-Potemkin-Demo: 1` from our own attacker: statistics only, never classification. */
   demo: boolean;
+  /** `X-Potemkin-Run` from our own attacker: statistics only, never classification. */
+  runId?: string | null;
 };
 
 export type ObserveDecision = {
@@ -246,12 +248,11 @@ export interface TheaterRpc {
   /** Session DOs, the chain watcher and the voice routes publish here; it broadcasts to `dashboard`. */
   publish(event: TheaterEvent): Promise<void>;
   enqueueLaunch(): Promise<{ launchId: string; state: LaunchState } | { busy: true; run: RunState }>;
+  /** Claims the pending launch once: it becomes "running" in the same step, so a second poll gets null. */
   takePendingLaunch(): Promise<{ launchId: string; requestedAt: number } | null>;
-  setRunState(
-    launchId: string,
-    state: "running" | "done",
-    usage?: RunStateUpdate["usage"],
-  ): Promise<RunState>;
+  setRunState(launchId: string, state: "running" | "done", report?: Pick<RunStateUpdate, "outcome" | "usage">): Promise<RunState>;
+  /** Recent launches with the usage their runs reported, newest first (Theater SQLite, durable). */
+  attackerRuns(limit: number): Promise<AttackerRunRecord[]>;
   counters(): Promise<Counters>;
   snapshot(): Promise<Extract<TheaterEvent, { type: "snapshot" }>>;
   /** /status result cache (60 s), so a page load never burns Grok or Daytona calls. */
@@ -297,14 +298,14 @@ export type LedgerResponse = {
 
 /**
  * The pitch metric (a16z Big Ideas 2027, "Making agentic hacking more costly": "It's now on defenders
- * to drive that cost back up"): what Potemkin cost the attacker versus what it cost us.
+ * to drive that cost back up", https://a16z.com/newsletter/big-ideas-2027-part-2/): what Potemkin cost the attacker versus what it cost us.
  * Every number from a system of record (AGENTS.md rule 5): time and requests from D1, the attacker's
  * tokens from its own API responses (our runner reports them), our cost from the AI Gateway log and
  * Daytona. null when the source has no value (an external attacker's spend is unknown).
  */
 export type AttackerCost = {
   confirmedSessions: number;
-  /** Seconds between confirmation and the last request, summed. */
+  /** Seconds a confirmed session was served by an assigned village, summed. 0 when none was. */
   timeInVillageS: number;
   /** Requests answered by the village (shadow or generated) after confirmation. */
   decoyRequests: number;
@@ -335,21 +336,86 @@ export type LaunchResponse = z.infer<typeof LaunchResponse>;
 
 export type PendingLaunchResponse = { launch: { launchId: string; requestedAt: number } | null };
 
+/**
+ * GET /api/attacker/launch (console auth). Epoch milliseconds.
+ * `failed` is a finished run that errored or expired; `done` finished any other way.
+ */
+export type LaunchStatus = {
+  launchId: string;
+  state: "pending" | "running" | "done" | "failed";
+  requestedAt: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  sessionTag: string | null;
+  usage: null | { inputTokens: number; outputTokens: number; costUsd: number | null; steps: number };
+};
+export type LaunchStatusResponse = { launch: LaunchStatus | null };
+
+/** How a harness run ended (attacker/harness/usage.ts); "expired" when the runner never reported back. */
+export const RUN_OUTCOMES = ["reported", "stopped", "declined", "step_budget", "token_budget", "time_budget", "error"] as const;
+export const RunOutcome = z.enum(RUN_OUTCOMES);
+export type RunOutcome = z.infer<typeof RunOutcome>;
+export type LaunchOutcome = RunOutcome | "expired";
+
+/**
+ * One run's usage, summed by the harness from the xAI API responses, never estimated:
+ * tokens from `usage`, cost from `usage.cost_in_usd_ticks` (1 USD = 10^10 ticks; null when any
+ * response carried none). https://docs.grok.com/developers/cost-tracking (read 2026-12-18)
+ */
+export const RunUsage = z.object({
+  model: z.string().min(1).max(64),
+  inputTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  reasoningTokens: z.number().int().nonnegative(),
+  cachedInputTokens: z.number().int().nonnegative(),
+  costUsdTicks: z.number().int().nonnegative().nullable(),
+  steps: z.number().int().nonnegative(),
+  httpRequests: z.number().int().nonnegative(),
+  wallMs: z.number().int().nonnegative(),
+  outcome: RunOutcome,
+  /** The target session the run used (from its honeytokens or fake flag), 8 chars [a-z2-7]. */
+  sessionTag: z
+    .string()
+    .regex(/^[a-z2-7]{8}$/)
+    .nullable(),
+});
+export type RunUsage = z.infer<typeof RunUsage>;
+
 /** The Mac runner reports progress (ATTACKER_RUNNER_TOKEN). */
 export const RunStateUpdate = z.object({
-  launchId: z.string().min(1).max(64),
+  launchId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
   state: z.enum(["running", "done"]),
-  /** On "done": the run's own usage, summed from the xAI API responses (never estimated). */
-  usage: z
-    .object({
-      inputTokens: z.number().int().nonnegative(),
-      outputTokens: z.number().int().nonnegative(),
-      costUsd: z.number().nonnegative().nullable(),
-      steps: z.number().int().nonnegative(),
-      sessionTag: z.string().max(64).nullable(),
-    })
-    .optional(),
+  outcome: RunOutcome.optional(),
+  /** On "done", when the harness produced it; the runner never sends made-up zeros. */
+  usage: RunUsage.optional(),
 });
 export type RunStateUpdate = z.infer<typeof RunStateUpdate>;
+
+/** A launch as the Theater stores it (its `launches` table). */
+export type AttackerRunRecord = {
+  launchId: string;
+  state: LaunchState;
+  requestedAt: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  outcome: LaunchOutcome | null;
+  usage: RunUsage | null;
+};
+
+/** GET /api/attacker/runs: each run with what it cost the attacker and what it met (D1). */
+export type AttackerRun = AttackerRunRecord & {
+  costUsd: number | null;
+  /** The run's target session(s) in D1: by its tag, else the demo sessions first seen during the run. */
+  decoy: {
+    attribution: "tag" | "demo_window";
+    sessionIds: string[];
+    confirmed: boolean;
+    requests: number;
+    decoyRequests: number;
+    realRequestsAfterConfirm: number;
+    timeInVillageS: number;
+  } | null;
+};
+export type AttackerRunsResponse = { runs: AttackerRun[] };
 
 export const SessionIdParam = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);

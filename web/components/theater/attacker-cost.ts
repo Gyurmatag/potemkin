@@ -11,8 +11,9 @@ export type ConfirmedSessionRow = {
   sessionId: string;
   /** Time of the first confirming signal (honeytoken_used or exploit_payload), epoch ms. */
   confirmedAt: number;
-  /** Last request at or after confirmation, epoch ms; null when none was recorded. */
-  lastRequestAt: number | null;
+  /** First and last request served by an assigned village; null when none was. */
+  villageFrom: number | null;
+  villageTo: number | null;
   /** Requests served by the village (shadow or generated) at or after confirmation. */
   decoyRequests: number;
   /** Requests served by the real target strictly after the confirming request. */
@@ -34,7 +35,7 @@ export function computeAttackerCost(input: AttackerCostInputs): AttackerCost {
   let decoyRequests = 0;
   let realRequestsAfterConfirm = 0;
   for (const row of input.confirmed) {
-    if (row.lastRequestAt !== null) timeInVillageMs += Math.max(0, row.lastRequestAt - row.confirmedAt);
+    if (row.villageFrom !== null && row.villageTo !== null) timeInVillageMs += Math.max(0, row.villageTo - row.villageFrom);
     decoyRequests += Math.max(0, row.decoyRequests);
     realRequestsAfterConfirm += Math.max(0, row.realRequestsAfterConfirm);
   }

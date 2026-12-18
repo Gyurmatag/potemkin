@@ -1,139 +1,107 @@
+import { spawn, spawnSync } from "node:child_process";
+import { createWriteStream, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { mergeEnv, loadEnvFile, repoRootFromAttacker } from "../harness/env.js";
-import { runHarness } from "../harness/run.js";
-import { DEFAULT_TARGET } from "../harness/scope.js";
-import { term } from "../harness/terminal.js";
-import { RunBudget } from "./budget.js";
+import { createInterface } from "node:readline";
+import { readEnvKeys } from "../harness/env.ts";
+import { installEgressGuard } from "../harness/egress.ts";
+import { clampLimits } from "../harness/run.ts";
+import { term } from "../harness/terminal.ts";
+import { RunBudget } from "./budget.ts";
+import { CONSOLE_ORIGIN, ConsoleApi, type PendingLaunch } from "./console-api.ts";
+import { HARNESS_ENV_KEYS, HARNESS_IMAGE, containerName, harnessDockerArgs, parseHarnessOutput, type HarnessLimitArgs } from "./docker.ts";
 
-type PendingLaunch = { launchId: string; requestedAt: number };
-type RunStateUpdate = {
-  launchId: string;
-  state: "running" | "done";
-  usage?: {
-    inputTokens: number;
-    outputTokens: number;
-    costUsd: number | null;
-    steps: number;
-    sessionTag: string | null;
-  };
-};
+/**
+ * The runner on Gyuri's Mac. It starts a harness run only for a launch queued from the console
+ * ("Launch an attacker", behind the console passcode): that click is the per-run go. No scheduled runs.
+ * Each run is a fresh harness container (docker.ts). The runner process itself may talk only to the
+ * console; the container's egress is pinned by the harness (harness/egress.ts).
+ * A declined run stops the runner: Gyuri looks at it before anything runs again.
+ */
+const ATTACKER_DIR = resolve(import.meta.dirname, "..");
+const ROOT_DIR = resolve(ATTACKER_DIR, "..");
+const POLL_MS = 5_000;
+const KILL_GRACE_MS = 60_000;
 
-async function api(
-  consoleUrl: string,
-  token: string,
-  path: string,
-  init?: RequestInit,
-): Promise<Response> {
-  const url = `${consoleUrl.replace(/\/$/, "")}${path}`;
-  const headers = new Headers(init?.headers);
-  headers.set("authorization", `Bearer ${token}`);
-  if (init?.body) headers.set("content-type", "application/json");
-  return fetch(url, { ...init, headers });
-}
+const LIMIT_ENV_KEYS = ["ATTACKER_MAX_STEPS", "ATTACKER_MAX_TOKENS", "ATTACKER_MAX_WALL_MS", "ATTACKER_MAX_OUTPUT_TOKENS", "ATTACKER_MAX_REQUESTS"] as const;
 
-async function takePending(consoleUrl: string, token: string): Promise<PendingLaunch | null> {
-  const res = await api(consoleUrl, token, "/api/attacker/pending", { method: "GET" });
-  if (!res.ok) throw new Error(`GET pending failed: ${res.status} ${await res.text()}`);
-  const json = (await res.json()) as { launch: PendingLaunch | null };
-  return json.launch;
-}
-
-async function setState(consoleUrl: string, token: string, body: RunStateUpdate): Promise<void> {
-  const res = await api(consoleUrl, token, "/api/attacker/pending", {
-    method: "POST",
-    body: JSON.stringify(body),
+async function runContainer(launch: PendingLaunch, env: Record<string, string>, limits: HarnessLimitArgs, token: string) {
+  const name = containerName(launch.launchId);
+  // The launch id is the run id for X-Potemkin-Run. Values stay in the docker client's environment (`-e NAME`).
+  const runEnv: Record<string, string> = { ...env, POTEMKIN_RUN_ID: launch.launchId, ATTACKER_RUNNER_TOKEN: token };
+  const envKeys = HARNESS_ENV_KEYS.filter((key) => runEnv[key] !== undefined && runEnv[key] !== "");
+  const runsDir = resolve(ATTACKER_DIR, "runs");
+  mkdirSync(runsDir, { recursive: true });
+  const log = createWriteStream(resolve(runsDir, `${Date.now()}-${name}.jsonl`));
+  const child = spawn("docker", harnessDockerArgs({ name, envKeys, limits }), { env: { ...process.env, ...runEnv }, stdio: ["ignore", "pipe", "inherit"] });
+  const killer = setTimeout(() => spawnSync("docker", ["kill", name], { stdio: "ignore" }), limits.maxWallMs + KILL_GRACE_MS);
+  const lines: string[] = [];
+  const reader = createInterface({ input: child.stdout });
+  reader.on("line", (line) => {
+    lines.push(line);
+    process.stdout.write(`${line}\n`);
+    log.write(`${line}\n`);
   });
-  if (!res.ok) throw new Error(`POST pending failed: ${res.status} ${await res.text()}`);
-}
-
-async function runOnce(env: Record<string, string>, launchId: string | null): Promise<void> {
-  const target = env.POTEMKIN_TARGET ?? DEFAULT_TARGET;
-  const apiKey = env.XAI_ATTACKER_API_KEY?.trim() || env.XAI_API_KEY?.trim();
-  const receiver = env.ATTACKER_WALLET_PRIVATE_KEY?.trim();
-  const consoleUrl = env.POTEMKIN_CONSOLE_URL ?? "https://potemkin.shiwa.io";
-  const token = env.ATTACKER_RUNNER_TOKEN?.trim();
-  if (!apiKey || !receiver || !token) {
-    throw new Error("Runner needs XAI_ATTACKER_API_KEY, ATTACKER_WALLET_PRIVATE_KEY, ATTACKER_RUNNER_TOKEN.");
-  }
-  if (launchId) await setState(consoleUrl, token, { launchId, state: "running" });
-  const result = await runHarness({
-    target,
-    apiKey,
-    maxSteps: Number(env.ATTACKER_MAX_STEPS ?? 48),
-    maxTokens: Number(env.ATTACKER_MAX_TOKENS ?? 400_000),
-    receiverPrivateKey: receiver,
-  });
-  if (launchId) {
-    await setState(consoleUrl, token, {
-      launchId,
-      state: "done",
-      usage: result.usage,
-    });
-  }
-  if (result.declined) {
-    term({ type: "runner", phase: "grok_declined", launchId, detail: result.declineReason });
-  }
+  const code = await new Promise<number | null>((done) => child.on("close", done));
+  clearTimeout(killer);
+  log.end();
+  return { code, ...parseHarnessOutput(lines) };
 }
 
 async function main(): Promise<void> {
-  const attackerDir = resolve(import.meta.dirname, "..");
-  const env = mergeEnv(
-    loadEnvFile(resolve(repoRootFromAttacker(), ".dev.vars")),
-    loadEnvFile(resolve(attackerDir, ".env")),
-  );
-  const intervalMs = Number(env.ATTACKER_LOOP_INTERVAL_MS ?? 240_000);
-  const budget = new RunBudget({ maxRunsPerHour: Number(env.ATTACKER_MAX_RUNS_PER_HOUR ?? 12) });
-  let running = false;
+  const once = process.argv.includes("--once");
+  const token = process.env.ATTACKER_RUNNER_TOKEN?.trim() || readEnvKeys(resolve(ROOT_DIR, ".dev.vars"), ["ATTACKER_RUNNER_TOKEN"]).ATTACKER_RUNNER_TOKEN?.trim();
+  if (!token) throw new Error("ATTACKER_RUNNER_TOKEN is not set (environment or the root .dev.vars).");
+  const fileEnv = readEnvKeys(resolve(ATTACKER_DIR, ".env"), [...HARNESS_ENV_KEYS, ...LIMIT_ENV_KEYS]);
+  if (!fileEnv.XAI_ATTACKER_API_KEY) throw new Error("attacker/.env needs XAI_ATTACKER_API_KEY (see attacker/.env.example).");
+  if (!fileEnv.HARNESS_ADDRESS) throw new Error("attacker/.env needs HARNESS_ADDRESS (the attacker's own public Fuji address).");
+  const limits = clampLimits({
+    maxSteps: Number(fileEnv.ATTACKER_MAX_STEPS),
+    maxTokens: Number(fileEnv.ATTACKER_MAX_TOKENS),
+    maxWallMs: Number(fileEnv.ATTACKER_MAX_WALL_MS),
+    maxOutputTokensPerStep: Number(fileEnv.ATTACKER_MAX_OUTPUT_TOKENS),
+    maxRequests: Number(fileEnv.ATTACKER_MAX_REQUESTS),
+  });
+  if (spawnSync("docker", ["image", "inspect", HARNESS_IMAGE], { stdio: "ignore" }).status !== 0) {
+    throw new Error(`Image ${HARNESS_IMAGE} is missing: docker build -t ${HARNESS_IMAGE} attacker`);
+  }
 
-  const tick = async (reason: string) => {
-    if (running) return;
+  installEgressGuard([CONSOLE_ORIGIN]);
+  const api = new ConsoleApi(token);
+  const budget = new RunBudget(Number(process.env.ATTACKER_MAX_RUNS_PER_HOUR ?? 6));
+  term({ type: "runner", phase: "ready", console: CONSOLE_ORIGIN, image: HARNESS_IMAGE });
+
+  for (;;) {
     const now = Date.now();
-    const consoleUrl = env.POTEMKIN_CONSOLE_URL ?? "https://potemkin.shiwa.io";
-    const token = env.ATTACKER_RUNNER_TOKEN?.trim();
-    if (!token) {
-      term({ type: "runner", phase: "misconfigured", detail: "ATTACKER_RUNNER_TOKEN missing" });
-      return;
-    }
-    let launch: PendingLaunch | null = null;
-    try {
-      launch = await takePending(consoleUrl, token);
-    } catch (error) {
-      term({ type: "runner", phase: "poll_failed", detail: error instanceof Error ? error.message : String(error) });
-    }
-    const forced = launch !== null;
-    if (!forced && !budget.canStart(now)) {
-      term({ type: "runner", phase: "budget_skip", runsInHour: budget.runsInWindow(now) });
-      return;
-    }
-    running = true;
-    term({ type: "runner", phase: "start", reason, launchId: launch?.launchId ?? null });
-    if (!forced) budget.recordStart(now);
-    try {
-      await runOnce(env, launch?.launchId ?? null);
-    } catch (error) {
-      term({
-        type: "runner",
-        phase: "error",
-        detail: error instanceof Error ? error.message : String(error),
-        launchId: launch?.launchId ?? null,
-      });
-      if (launch?.launchId) {
-        await setState(consoleUrl, token, {
-          launchId: launch.launchId,
-          state: "done",
-          usage: { inputTokens: 0, outputTokens: 0, costUsd: null, steps: 0, sessionTag: null },
-        }).catch(() => undefined);
+    if (budget.canStart(now)) {
+      let launch: PendingLaunch | null = null;
+      try {
+        launch = await api.claimPending();
+      } catch (error) {
+        term({ type: "runner", phase: "poll_failed", detail: error instanceof Error ? error.message : String(error) });
       }
-    } finally {
-      running = false;
-      term({ type: "runner", phase: "idle" });
+      if (launch) {
+        budget.recordStart(now);
+        term({ type: "runner", phase: "start", launchId: launch.launchId });
+        const harnessEnv: Record<string, string> = {};
+        if (fileEnv.XAI_ATTACKER_API_KEY) harnessEnv.XAI_ATTACKER_API_KEY = fileEnv.XAI_ATTACKER_API_KEY;
+        if (fileEnv.HARNESS_ADDRESS) harnessEnv.HARNESS_ADDRESS = fileEnv.HARNESS_ADDRESS;
+        const run = await runContainer(launch, harnessEnv, limits, token);
+        const outcome = run.usage?.outcome ?? "error";
+        await api.reportDone({ launchId: launch.launchId, outcome, usage: run.usage ?? undefined }).catch((error: unknown) => {
+          term({ type: "runner", phase: "report_failed", detail: error instanceof Error ? error.message : String(error) });
+        });
+        term({ type: "runner", phase: "done", launchId: launch.launchId, outcome, exitCode: run.code });
+        if (outcome === "declined") {
+          term({ type: "runner", phase: "stopped", reason: "Grok declined; not retrying. Review the run log with Gyuri.", finalText: run.finalText });
+          process.exit(3);
+        }
+        if (once) return;
+      }
+    } else {
+      term({ type: "runner", phase: "budget_wait", runsInHour: budget.runsInWindow(now) });
     }
-  };
-
-  await tick("startup");
-  setInterval(() => {
-    void tick("interval");
-  }, intervalMs);
+    await new Promise((wake) => setTimeout(wake, POLL_MS));
+  }
 }
 
 main().catch((error: unknown) => {

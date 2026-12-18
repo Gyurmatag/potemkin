@@ -1,34 +1,25 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 
-/** Loads KEY=VALUE lines from a gitignored env file (no dependency on dotenv). */
-export function loadEnvFile(path: string): Record<string, string> {
+/**
+ * Reads only the named keys from a KEY=VALUE file (the runner's token from the gitignored .dev.vars).
+ * Every other line, including keys we must never hold, is skipped without being stored.
+ */
+export function readEnvKeys<K extends string>(path: string, keys: readonly K[]): Partial<Record<K, string>> {
   let text: string;
   try {
     text = readFileSync(path, "utf8");
   } catch {
     return {};
   }
-  const out: Record<string, string> = {};
+  const out: Partial<Record<K, string>> = {};
   for (const line of text.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
+    const eq = line.indexOf("=");
     if (eq <= 0) continue;
-    const key = trimmed.slice(0, eq).trim();
-    let value = trimmed.slice(eq + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    out[key] = value;
+    const name = line.slice(0, eq).trim() as K;
+    if (!keys.includes(name)) continue;
+    let value = line.slice(eq + 1).trim();
+    if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]) value = value.slice(1, -1);
+    out[name] = value;
   }
   return out;
-}
-
-export function mergeEnv(...maps: Record<string, string>[]): Record<string, string> {
-  return Object.assign({}, ...maps, process.env as Record<string, string>);
-}
-
-export function repoRootFromAttacker(): string {
-  return resolve(import.meta.dirname, "../..");
 }

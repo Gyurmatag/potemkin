@@ -14,22 +14,27 @@ Agent: Grok Build, 2026-12-18. Files: `attacker/**`, `web/app/api/attacker/**`, 
 
 ## Futtatás (defensive self-test only)
 
+The demo path is the harness container (`potemkin-harness:0.1.0`), started by the Mac runner after the console queues a launch. `attacker/grok-build/run.sh` is the headless CLI path; it is not what Launch an attacker starts (no wallet tools, no process egress guard).
+
 ```bash
-# Harness (egy futás)
-cd attacker && npm ci
-cp .env.example .env   # + wallet:new + kulcsok
-npm run harness -- --target https://potemkin-ctf.shiwa.io
+# Image, once. Non-root, base node:22.24.0-bookworm-slim.
+docker build -t potemkin-harness:0.1.0 attacker
 
-# Grok Build CLI (Docker, nincs host mount)
-export XAI_ATTACKER_API_KEY=…
-./attacker/grok-build/run.sh
+# attacker/.env: XAI_ATTACKER_API_KEY and HARNESS_ADDRESS (public address only).
+# ATTACKER_RUNNER_TOKEN is read from the environment or the root .dev.vars. Do not print it.
+cd attacker && npm run runner
 
-# Loop runner (Mac, konzol pending + óránkénti büdzsé)
-npm run runner
+# Then, signed in on the console: POST /api/attacker/launch
+# That click is the per-run go (S15, at most 8 live runs). The runner does not start a run on its own.
+
+# Alternate, not the demo path. Needs POTEMKIN_RUN_APPROVED=yes and a built potemkin-grok-build:2.0.21 image.
+# POTEMKIN_RUN_APPROVED=yes ./attacker/grok-build/run.sh
 ```
 
 ## Decisions (read 2026-12-18)
 
 - AI SDK `generateText` + `stopWhen: [isStepCount(n), hasToolCall("report")]` — https://ai-sdk.dev/docs/agents/loop-control
-- xAI billed cost: `providerMetadata.xai.costInUsdTicks` — https://docs.grok.com/developers/cost-tracking
-- Grok Build headless Docker — https://docs.grok.com/build/cli/headless-scripting
+- xAI billed cost: `usage.cost_in_usd_ticks` (1 USD = 10^10 ticks). When a response omits it, grok-4.7 is priced from the official rate card (input $2 / cached $0.50 / output $6 per 1M; long context at 200k is $4 / $1 / $12, and a multi-step total at or above 200k stays null) — https://docs.grok.com/developers/cost-tracking and https://docs.grok.com/developers/pricing (read 2026-12-18)
+- Grok Build headless: `grok -p`, `-m`, `--output-format streaming-json`, `--always-approve`, `--no-auto-update`. Install `curl -fsSL https://x.ai/cli/unified/install.sh | bash -s <version>` (the image pins 2.0.21). API host `https://api.grok.com/v1`. — https://docs.grok.com/build/cli/headless-scripting and https://docs.grok.com/build/overview (read 2026-12-18)
+- Demo path: the harness container above, not the Grok Build CLI container.
+- Wallet tools: decision S16. Two tools, Fuji only, fixed recipient, key redacted. `attacker/AUTHORIZATION.md`.
