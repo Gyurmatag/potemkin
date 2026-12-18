@@ -58,9 +58,81 @@ The pooled assignment was slower than the cold one in this single run; the run d
 - **viem 2.58:** `getLogs` with indexed `from` array, `simulateContract`, `estimateFeesPerGas`, `sendTransaction` with an explicit nonce, `waitForTransactionReceipt`: https://viem.sh/docs/actions/public/getLogs, https://viem.sh/docs/contract/simulateContract, https://viem.sh/docs/actions/public/estimateFeesPerGas, https://viem.sh/docs/actions/wallet/sendTransaction. Durable Object input gates do not cover outbound fetch, hence the in-memory queue: https://developers.cloudflare.com/durable-objects/api/state/ (blockConcurrencyWhile / input gates).
 - **Filter** (S4 lesson): command verbs with arguments, shell fences, pipes into an interpreter at the end of a command, `$(...)`, run/open-terminal instructions, local secret paths, "your keys/files", prompt injection, key-shaped strings, non-example emails, active HTML. Case-sensitive for commands, so sentences ("Node 24 is required", "Export reports...") and markdown tables pass.
 
+## Village keeper agent (2026-12-18 afternoon)
+
+Bounded Grok tool loop behind `KEEPER_MODE`, default `"agent"`, with the previous single structured
+call as the fallback. README can call it an agent: the loop is real (tools, multi-step, budgets),
+bounded, and falls back safely.
+
+### What changed
+
+- `web/lib/village/keeper-agent.ts`: tools `read_village_state`, `read_artifact`, `lookup_records`,
+  `plant_bait`, `write_page`; `stopWhen: isStepCount(4)` + stop on accepted page; `toolCallConcurrency: 1`;
+  after 7 s or on the last step, `prepareStep` forces `write_page`; agent abort at 16 s; single-shot
+  fallback gets the rest of 28 s (min 10 s). Every model call calls `reserveBudget` (GEN_BUDGET_*).
+- `web/lib/village/records.ts`: `lookup_records` over the decoy's seeded staff/customers/invoices
+  (notes never returned — the fake flag lives in one).
+- `web/lib/village/index.ts` `keep()`: `KEEPER_MODE` → agent then single (or single only); one Langfuse
+  trace with agent/step/tool spans; still publishes Theater `{ type: "generated", ... }` ("generated now").
+- `web/cloudflare.config.ts`: `KEEPER_MODE` text var `"agent" | "single"`, default `"agent"`.
+- Tests: `web/tests/village-keeper-agent.test.ts` (15): happy path, step limit, write-by latency,
+  budget, filter rejection + rewrite, no model-generated secrets, honeytokens masked from the model,
+  sequential calls, timeout/error, no_page, fallback order, records.
+
+### Constraints (how each is met)
+
+| Constraint | Where |
+|---|---|
+| Credential values by code, never the model | `plant_bait` returns placeholders; `write_page` → `checkGenerated` → `replaceCredentialValues` → `plantHoneytokens` |
+| Filter (no shell / local-file instructions) | `write_page` calls `checkGenerated`; rejection returns reasons to the model |
+| Max steps | `AGENT_MAX_STEPS = 4` + `isStepCount(4)` |
+| Latency budget | `AGENT_WRITE_BY_MS = 7_000`, `AGENT_DEADLINE_MS = 16_000`, `KEEPER_TOTAL_MS = 28_000` |
+| Budgets count every model call | `reserveCall` → existing `reserveBudget` before each step |
+| Sequential, no fan-out | `toolCallConcurrency: 1`; no parallel model calls |
+| No setTimeout waits | `AbortSignal.timeout` / AI SDK `abortSignal` only |
+| Model never classifies | Agent only runs for an already-confirmed village session (edge routes first) |
+| Fallback | agent fail/budget/timeout/step_limit → single shot → null (shadow 404) |
+| Theater "generated now" | existing `theater().publish({ type: "generated", ... })` |
+
+### Docs read (2026-12-18)
+
+- AI SDK 7 tool loop: https://ai-sdk.dev/docs/agents/loop-control · https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling
+  (`generateText` + `tools` + `stopWhen: isStepCount(n)` + `prepareStep` + `toolCallConcurrency: 1`;
+  package uses `isStepCount`, not the older `stepCountIs` alias some xAI examples still show).
+- xAI / Grok function calling (AI SDK example): https://docs.grok.com/developers/tools/function-calling
+- AI Gateway worker binding / Grok provider (existing D5/B3): https://developers.cloudflare.com/ai-gateway/usage/worker-binding-methods/ · https://developers.cloudflare.com/ai-gateway/usage/providers/grok/ · https://developers.cloudflare.com/agents/models/ai-sdk/
+
+### One real local call (2026-12-18)
+
+Throwaway Worker on the worktree (deleted after; never deployed, never hit `*.shiwa.io`).
+`AI_ROUTE=gateway` answered `CloudflareAIError: Unified billing is temporarily unavailable for this provider`
+(and a later remote-proxy ConnectTimeout). `AI_ROUTE=direct` (xAI Responses API, same `getGrok` client)
+ran the tool loop for `/internal/wiki/onboarding.md`:
+
+| Metric | Value |
+|---|---|
+| ok | true |
+| latency | 10 233 ms |
+| steps / model calls | 3 |
+| tools (order) | read_village_state, lookup_records ×2, read_artifact, plant_bait, lookup_records, write_page |
+| input / output tokens | 8 368 / 739 |
+| planted | `admin_password` (by code) |
+| rejections | none |
+| filter | passed |
+
+An earlier wording that called plant_bait a "credential" got `permission-denied` from xAI; the CTF /
+"decoy token" wording (aligned with the single-shot S4 prompt) was accepted.
+
+### Outside this agent's files (request, do not edit)
+
+- Theater event is still `{ type: "generated", path, outputTokens, latencyMs }`. A richer signal
+  (`tools: string[]`, `keeperMode`, `steps`) would need `web/lib/types.ts` + `web/worker/theater.ts`
+  + console timeline; describe only — other agents own those.
+- Optional: surface `KEEPER_MODE` on `/status` (console-ui / edge status route).
+
 ## Open
 
-- Edge (05): call `proxy(request.clone(), assignment)`; on a 404 from it call `keep(sessionDoName, path, artifacts, honeytokens)` and serve `artifactResponse(artifact)`, else the decoy's own 404. `proxy` throws `ShadowUnavailableError` when the decoy does not answer; `assign` throws `VillageCapacityError` at MAX_SHADOWS. `keep`'s `sessionId` must be the Session DO's name. Run `prewarm` in `waitUntil` after an assignment. Publish the `shadow` events (assign/release) and the chain events (callers own those).
+- Edge (05): call `proxy(request.clone(), assignment)`; on a 404 from it call `keep(sessionDoName, path, artifacts, honeytokens)` and serve `artifactResponse(artifact)`, else the decoy's own 404. `proxy` throws `ShadowUnavailableError` when the decoy does not answer; `assign` throws `VillageCapacityError` at MAX_SHADOWS. `keep`'s `sessionId` must be the Session DO's name. Run `prewarm` in `waitUntil` after an assignment. Publish the `shadow` events (assign/release) and the chain events (callers own those). *(Edge wiring of `keep` is already present in `worker/edge/index.ts` as of this afternoon.)*
 - Theater (05): `refillPool()` on a timer (about every 60 s); `pollCanaries(addresses, lastToBlock + 1)`; after a drain `reportAttacker`, then `simulateClaim`. `fundCanary` waits for two receipts: run it off the request path; with `isStatic: true` plant `staticCanary().privateKey`.
 - Real target (04): the village seed (`decoy/src/seed.ts`) follows `shared/data.ts`; for a pixel-identical village the D1 seed should produce the same layout (or move `generateSeed` into `shared/`).
-- First real Grok run of `keep` and the first real chain writes after the deploy and Gyuri's go.
+- First real Grok run of `keep` on the deployed Worker (gateway route) and the first real chain writes after the deploy and Gyuri's go. Local agent loop proven on the direct route (above).

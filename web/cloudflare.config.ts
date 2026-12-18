@@ -151,6 +151,11 @@ export default defineConfig((ctx) => {
         MAX_SHADOWS: bindings.text("6"),
         GEN_BUDGET_PER_SESSION: bindings.text("20"),
         GEN_BUDGET_PER_HOUR: bindings.text("200"),
+        // Village keeper: "agent" = bounded Grok tool loop (lib/village/keeper-agent.ts) with the single
+        // structured call as its fallback; "single" = only that call. Both budgets count every call.
+        // Default "agent": one real local Grok 4.7 tool loop answered in ~10 s on 2026-12-18 (direct route;
+        // gateway Unified Billing was temporarily unavailable from this network).
+        KEEPER_MODE: bindings.text("agent"),
         // Per-session canary: 0.003 AVAX gas (wei) + 0.2 EURC bait; stop funding below the floor (EURC).
         CANARY_GAS_WEI: bindings.text("3000000000000000"),
         CANARY_BAIT_EURC: bindings.text("0.2"),

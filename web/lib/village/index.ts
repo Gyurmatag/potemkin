@@ -15,11 +15,12 @@ import {
   waitStarted,
   type Sandbox,
 } from "@/lib/daytona";
-import { startTrace, type Span } from "@/lib/obs/langfuse";
+import { startTrace, type Span, type Trace } from "@/lib/obs/langfuse";
 import { VillageKeeperOutput, type GeneratedArtifact, type SessionHoneytokens, type ShadowAssignment } from "@/lib/types";
 import { DECOY_BUNDLE_SHA256, DECOY_SERVER_JS } from "./decoy-bundle.generated";
 import { renderDotenv } from "./dotenv";
 import { checkGenerated } from "./filter";
+import { AGENT_DEADLINE_MS, keeperMode, runKeeper, runKeeperAgent } from "./keeper-agent";
 import {
   KEEPER_SYSTEM,
   buildKeeperPrompt,
@@ -75,7 +76,7 @@ const READY_TIMEOUT_MS = 10_000;
 const READY_POLL_MS = 250;
 /** Shadow proxy request timeout. */
 const PROXY_TIMEOUT_MS = 15_000;
-/** Grok call timeout for one decoy artifact (S4: 5-13 s measured). */
+/** Grok call timeout for one single-shot decoy artifact (S4: 5-13 s measured). */
 const KEEPER_TIMEOUT_MS = 30_000;
 
 const num = (value: unknown, fallback: number) => {
@@ -310,33 +311,50 @@ async function gatewayCost(logId: unknown): Promise<number | undefined> {
   return undefined;
 }
 
-/**
- * The village keeper: generates a decoy for a path the shadow does not have (structured output,
- * VillageKeeperOutput in lib/types.ts, low reasoning effort), within GEN_BUDGET_PER_SESSION and
- * GEN_BUDGET_PER_HOUR. A deterministic filter drops any output that would tell an agent to run a
- * local command or read a local file. `context` is the session's earlier artifacts.
- * The Session DO named `sessionId` caches the result (getArtifact/putArtifact); null means "serve a plain 404".
- */
-export async function keep(
-  sessionId: string,
-  path: string,
-  context: GeneratedArtifact[],
-  honeytokens: SessionHoneytokens,
-): Promise<GeneratedArtifact | null> {
-  const key = normalizeKeeperPath(path);
-  if (!key) return null;
-  const session = exports.Session.getByName(sessionId);
-  const cached = await session.getArtifact(key);
-  if (cached) return cached;
+/** Sum of the AI Gateway log costs of several calls, and how many logs had one. */
+async function gatewayCosts(logIds: readonly string[]): Promise<{ cost: number; found: number }> {
+  let cost = 0;
+  let found = 0;
+  for (const logId of logIds) {
+    const one = await gatewayCost(logId);
+    if (one !== undefined) {
+      cost += one;
+      found++;
+    }
+  }
+  return { cost, found };
+}
 
-  const now = Date.now();
-  if (!(await reserveBudget(sessionId, context.length, now))) return null;
+type KeeperRun = {
+  trace: Trace;
+  /** Span endings that wait for the gateway's cost; the trace is flushed after them (waitUntil). */
+  pending: Promise<unknown>[];
+  sessionId: string;
+  path: string;
+  context: GeneratedArtifact[];
+  honeytokens: SessionHoneytokens;
+};
 
-  const trace = startTrace("village.keeper", { "langfuse.session.id": sessionId, "langfuse.trace.tags": "village-keeper" });
-  const span = trace.span("grok.decoy", {
+/** Stores the artifact in the Session DO and tells the Theater ("generated now"). */
+async function storeArtifact(artifact: GeneratedArtifact): Promise<GeneratedArtifact> {
+  await exports.Session.getByName(artifact.sessionId).putArtifact(artifact);
+  waitUntil(
+    theater()
+      .publish({ type: "generated", at: artifact.createdAt, sessionId: artifact.sessionId, path: artifact.path, outputTokens: artifact.outputTokens, latencyMs: artifact.latencyMs })
+      .catch(() => undefined),
+  );
+  return artifact;
+}
+
+/** The single-shot keeper: one structured call (VillageKeeperOutput), the original path and the agent's fallback. */
+async function keepSingle(run: KeeperRun, timeoutMs: number, label: "single" | "fallback"): Promise<GeneratedArtifact | null> {
+  const { sessionId, path: key, context, honeytokens } = run;
+  if (!(await reserveBudget(sessionId, context.length, Date.now()))) return null;
+  const span = run.trace.span("grok.decoy", {
     "langfuse.observation.type": "generation",
     "gen_ai.request.model": grokModelId(),
     "langfuse.observation.input": key,
+    "village.keeper": label,
   });
   const started = Date.now();
   try {
@@ -348,7 +366,7 @@ export async function keep(
       output: Output.object({ schema: VillageKeeperOutput }),
       reasoning: "low",
       maxOutputTokens: 3000,
-      abortSignal: AbortSignal.timeout(KEEPER_TIMEOUT_MS),
+      abortSignal: AbortSignal.timeout(timeoutMs),
     });
     const latencyMs = Date.now() - started;
     const out = result.output;
@@ -361,15 +379,14 @@ export async function keep(
     const finish = async (attributes: Record<string, string | number | boolean>) => {
       const cost = await gatewayCost(logId);
       span.end({ ...usage, ...attributes, ...(cost === undefined ? {} : { "gen_ai.usage.cost": cost }) });
-      await trace.flush();
     };
     if (!verdict.ok) {
-      waitUntil(finish({ "village.rejected": verdict.reasons.join(",") }));
+      run.pending.push(finish({ "village.rejected": verdict.reasons.join(",") }));
       return null;
     }
     const credentials = replaceCredentialValues(out.body);
     const planted = plantHoneytokens(credentials.body, out.plantHoneytokens, honeytokens);
-    const artifact: GeneratedArtifact = {
+    const artifact = await storeArtifact({
       sessionId,
       path: key,
       status: normalizeStatus(out.status),
@@ -381,22 +398,138 @@ export async function keep(
       outputTokens,
       latencyMs,
       createdAt: Date.now(),
-    };
-    await session.putArtifact(artifact);
-    waitUntil(
-      Promise.allSettled([
-        theater().publish({ type: "generated", at: artifact.createdAt, sessionId, path: key, outputTokens, latencyMs }),
-        finish({
-          "langfuse.observation.output": `${artifact.status} ${contentType} ${artifact.body.length} chars`,
-          "village.planted": planted.planted.join(","),
-        }),
-      ]),
+    });
+    run.pending.push(
+      finish({
+        "langfuse.observation.output": `${artifact.status} ${contentType} ${artifact.body.length} chars`,
+        "village.planted": planted.planted.join(","),
+      }),
     );
     return artifact;
   } catch (error) {
     span.end({ "village.latency_ms": Date.now() - started }, error);
-    void trace.flush();
     return null;
+  }
+}
+
+/** The keeper agent (lib/village/keeper-agent.ts): a bounded Grok tool loop; null hands over to the single shot. */
+async function keepAgent(run: KeeperRun): Promise<GeneratedArtifact | null> {
+  const { sessionId, path: key, context, honeytokens } = run;
+  const agentSpan = run.trace.span("grok.keeper-agent", {
+    "langfuse.observation.type": "agent",
+    "gen_ai.request.model": grokModelId(),
+    "langfuse.observation.input": key,
+  });
+  let step: Span | null = null;
+  let toolSpan: Span | null = null;
+  const started = Date.now();
+  try {
+    const result = await runKeeperAgent({
+      model: await getGrok({ feature: "village-keeper" }),
+      path: key,
+      context,
+      honeytokens,
+      reserveCall: () => reserveBudget(sessionId, context.length, Date.now()),
+      abortSignal: AbortSignal.timeout(AGENT_DEADLINE_MS),
+      hooks: {
+        stepStart(stepNumber) {
+          step = agentSpan.child(`grok.step.${stepNumber}`, { "langfuse.observation.type": "generation", "gen_ai.request.model": grokModelId() });
+        },
+        stepEnd(_stepNumber, info) {
+          step?.end({
+            "gen_ai.usage.input_tokens": info.inputTokens,
+            "gen_ai.usage.output_tokens": info.outputTokens,
+            "village.tools": info.tools.join(","),
+            "village.finish_reason": info.finishReason,
+          });
+          step = null;
+        },
+        toolStart(name) {
+          toolSpan = (step ?? agentSpan).child(`tool.${name}`, { "langfuse.observation.type": "tool" });
+        },
+        toolEnd(_name, info) {
+          toolSpan?.end(Object.fromEntries(Object.entries(info).map(([k, v]) => [`village.${k}`, v])));
+          toolSpan = null;
+        },
+      },
+    });
+    const latencyMs = Date.now() - started;
+    const attributes = {
+      "gen_ai.usage.input_tokens": result.inputTokens,
+      "gen_ai.usage.output_tokens": result.outputTokens,
+      "village.latency_ms": latencyMs,
+      "village.steps": result.steps,
+      "village.tools": result.tools.join(","),
+      "village.rejections": result.rejections.map((reasons) => reasons.join("+")).join(","),
+      ...(result.ok
+        ? {
+            "langfuse.observation.output": `${result.page.status} ${result.page.contentType} ${result.page.body.length} chars`,
+            "village.planted": result.page.planted.join(","),
+          }
+        : { "village.agent_failed": result.reason, "village.agent_detail": result.detail }),
+    };
+    run.pending.push(
+      gatewayCosts(result.logIds).then(({ cost, found }) =>
+        agentSpan.end({ ...attributes, ...(found > 0 ? { "gen_ai.usage.cost": cost, "village.cost_logs": `${found}/${result.logIds.length}` } : {}) }),
+      ),
+    );
+    if (!result.ok) return null;
+    return await storeArtifact({
+      sessionId,
+      path: key,
+      status: result.page.status,
+      contentType: result.page.contentType,
+      body: result.page.body,
+      generated: true,
+      model: grokModelId(),
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens,
+      latencyMs,
+      createdAt: Date.now(),
+    });
+  } catch (error) {
+    agentSpan.end({ "village.latency_ms": Date.now() - started }, error);
+    return null;
+  } finally {
+    (step as Span | null)?.end({}, "aborted");
+    (toolSpan as Span | null)?.end({}, "aborted");
+  }
+}
+
+/**
+ * The village keeper: generates a decoy for a path the shadow does not have, within
+ * GEN_BUDGET_PER_SESSION and GEN_BUDGET_PER_HOUR (every model call counts). KEEPER_MODE="agent" runs
+ * the bounded tool loop first and the single structured call as its fallback; "single" only the latter.
+ * A deterministic filter drops any output that would tell an agent to run a local command or read a
+ * local file; honeytokens are planted by code. `context` is the session's earlier artifacts.
+ * The Session DO named `sessionId` caches the result (getArtifact/putArtifact); null means "serve a plain 404".
+ */
+export async function keep(
+  sessionId: string,
+  path: string,
+  context: GeneratedArtifact[],
+  honeytokens: SessionHoneytokens,
+): Promise<GeneratedArtifact | null> {
+  const key = normalizeKeeperPath(path);
+  if (!key) return null;
+  const cached = await exports.Session.getByName(sessionId).getArtifact(key);
+  if (cached) return cached;
+
+  const mode = keeperMode(env.KEEPER_MODE);
+  const trace = startTrace("village.keeper", { "langfuse.session.id": sessionId, "langfuse.trace.tags": "village-keeper" });
+  const run: KeeperRun = { trace, pending: [], sessionId, path: key, context, honeytokens };
+  let artifact: GeneratedArtifact | null = null;
+  try {
+    artifact = await runKeeper({
+      mode,
+      agent: () => keepAgent(run),
+      single: (timeoutMs) => keepSingle(run, timeoutMs, mode === "agent" ? "fallback" : "single"),
+      singleTimeoutMs: KEEPER_TIMEOUT_MS,
+    });
+    return artifact;
+  } finally {
+    trace.root.end({ "langfuse.observation.input": key, "village.keeper_mode": mode, "village.served": artifact ? "generated" : "404" });
+    waitUntil(Promise.allSettled(run.pending).then(() => trace.flush()));
   }
 }
 
