@@ -22,7 +22,8 @@ const consoleNavigation = [
 const publicNavigation = [
   { href: "/#product", label: "Product", match: () => false },
   { href: "/#how-it-works", label: "How it works", match: () => false },
-  { href: "/#install", label: "Install", match: () => false },
+  { href: "/#plans", label: "Plans", match: () => false },
+  { href: "/demo", label: "Demo", match: (path: string) => path.startsWith("/demo") },
   { href: "/status", label: "Status", match: (path: string) => path.startsWith("/status") },
 ] as const;
 

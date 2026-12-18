@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import { FacadeMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ export function LandingPage({ origin, ledgerAddress }: { origin: string; ledgerA
           </h1>
           <p className="max-w-[38rem] text-[1.1875rem] leading-[1.6] text-ink-2 lg:pb-3">
             Potemkin sits behind your site with one line of code. People and AI agents get your real app. The ones that use a
-            planted key or send an exploit are moved into their own decoy copy, and the keys they steal are recorded on-chain.
+            planted key or send an exploit are moved into their own decoy copy, and the address that drains a planted wallet is recorded on-chain.
           </p>
         </div>
         <div className="mt-10 flex flex-wrap gap-3">
@@ -31,7 +31,7 @@ export function LandingPage({ origin, ledgerAddress }: { origin: string; ledgerA
             <Link href="/signup?next=/onboarding">Get started</Link>
           </Button>
           <Button asChild variant="outline" size="lg" className="h-12 px-6 text-base">
-            <Link href="#how-it-works">How it works</Link>
+            <Link href="/demo">Try the live demo</Link>
           </Button>
         </div>
       </section>
@@ -78,6 +78,33 @@ export function LandingPage({ origin, ledgerAddress }: { origin: string; ledgerA
         </div>
       </section>
 
+      {/* plans */}
+      <section id="plans" className="mx-auto w-full max-w-[1440px] scroll-mt-20 px-5 pt-32 sm:px-8">
+        <div className="grid gap-8 lg:grid-cols-2 lg:gap-16">
+          <h2 className="display text-[clamp(2.25rem,4.2vw,3.75rem)]">
+            Hosted, or on <span className="accent-serif">your own</span> key
+          </h2>
+          <p className="max-w-[38rem] self-end text-[1.0625rem] leading-[1.65] text-muted-foreground">
+            Potemkin runs as a hosted service from the first minute. Teams that want the model calls on their own account bring
+            their own xAI key, and can switch back at any time.
+          </p>
+        </div>
+        <div className="mt-14 grid gap-3 md:grid-cols-2">
+          <Plan
+            orb="orb-real"
+            title="Hosted"
+            text="Sign up with your email, add your site and paste the line. We run the edge, the sandboxes and the model."
+            points={["Edge proxy, sessions and rules on Cloudflare Workers", "A Daytona sandbox for every confirmed attacker", "Decoys written by Grok on our key"]}
+          />
+          <Plan
+            orb="orb-village"
+            title="Bring your own key"
+            text="Add your xAI key in Settings, and the Grok calls for your sites run on your account."
+            points={["Your xAI billing, limits and logs", "Checked with xAI, stored encrypted, shown as the last four characters", "Test it from Settings with one real call"]}
+          />
+        </div>
+      </section>
+
       {/* built on */}
       <section className="mx-auto w-full max-w-[1440px] px-5 pt-32 sm:px-8">
         <h2 className="display max-w-[44rem] text-[clamp(2rem,3.6vw,3.25rem)]">Built on real infrastructure, end to end</h2>
@@ -109,7 +136,7 @@ export function LandingPage({ origin, ledgerAddress }: { origin: string; ledgerA
                 </Link>
               </Button>
               <Button asChild variant="ghost" size="lg" className="h-12 px-6 text-base text-white hover:bg-white/10 hover:text-white">
-                <Link href="/status">System status</Link>
+                <Link href="/demo">Try the live demo</Link>
               </Button>
             </div>
           </div>
@@ -160,6 +187,26 @@ function Fact({ title, text }: { title: string; text: string }) {
     <div className="flex flex-col gap-2 bg-white p-7">
       <dt className="text-[1.0625rem] font-medium tracking-[-0.01em] text-ink">{title}</dt>
       <dd className="text-[0.9375rem] leading-6 text-muted-foreground">{text}</dd>
+    </div>
+  );
+}
+
+function Plan({ orb, title, text, points }: { orb: string; title: string; text: string; points: string[] }) {
+  return (
+    <div className="paper flex flex-col gap-6 rounded-[24px] p-7 sm:p-9">
+      <span aria-hidden className={`orb ${orb} size-12`} />
+      <div className="flex flex-col gap-2.5">
+        <h3 className="text-[1.5rem] font-normal tracking-[-0.02em] text-ink">{title}</h3>
+        <p className="max-w-[30rem] text-[1rem] leading-[1.6] text-muted-foreground">{text}</p>
+      </div>
+      <ul className="flex flex-col gap-2.5 border-t border-line pt-5">
+        {points.map((point) => (
+          <li key={point} className="flex items-start gap-2.5 text-[0.9375rem] leading-6 text-ink-2">
+            <Check aria-hidden className="mt-1 size-4 shrink-0 text-ink" />
+            {point}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
